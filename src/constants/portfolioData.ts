@@ -26,7 +26,8 @@ Format Example:
 Suman is a Founding AI Engineer specializing in agentic AI systems, LLM infrastructure, and evals.
 
 Key facts:
-- Founding/first AI hire 3x — owns architecture, infra, and roadmap from day one.
+- Current role: Founding Member of Technical Staff (MTS) at ROIAI One, building Roy, an AI retailer chargeback employee.
+- Founding/first AI hire 4x — owns architecture, infra, and roadmap from day one.
 - Shipped Python SDK + REST APIs to 100K+ users handling 1M+ queries/month.
 - Built Atimuss Flow: local-first voice agent with sub-500ms latency.
 - Shipped RL Environments & Multi-Agent Sandboxes for frontier AI models like Claude 3.5 / Opus.
@@ -53,7 +54,14 @@ export const suggestions = [
 
 export const experiences = [
   {
-    period: "10/2025 – Present",
+    period: "09/2026 – Present",
+    title: "Founding Member of Technical Staff",
+    company: "ROIAI One",
+    link: "https://roiaione.com/",
+    desc: "Building Roy, an AI retailer chargeback employee. Roy reviews every retailer deduction and builds the dispute packet so wholesalers recover revenue lost to chargebacks, with human review on the exceptions.",
+  },
+  {
+    period: "10/2025 – 09/2026",
     title: "Founding AI/ML Engineer",
     company: "Stealth AI Startup",
     desc: "Architected multi-agent LangGraph pipelines and document intelligence systems serving 100K+ users. Designed and shipped a Python SDK + REST APIs endpoints. Built full observability stack: LangSmith tracing, guardrails, RAGAS, latency tracking, model evals, and agentic eval harnesses."
@@ -66,7 +74,7 @@ export const experiences = [
     desc: "Fine-tuned LLaMA 3.3-70B with LoRA/QLoRA - reduced 78% inference cost via vLLM quantized serving. Shipped conversational RAG Agents, recommendation systems and Mobile dev (IOS/android). Led cross-platform product delivery and increased 40% customer engagement.",
   },
   {
-    period: "May 2024",
+    period: "",
     title: "Founder",
     company: "Atimuss",
     link: "https://atimuss.com/",
@@ -164,7 +172,7 @@ export const stats = [
   { value: 3, suffix: "", label: "Years in AI/ML" },
   { value: 10, suffix: "K+", label: "Served via SDK & APIs" },
   { value: 8, suffix: "+", label: "AI systems shipped" },
-  { value: 3, suffix: "", label: "Founding/early roles" },
+  { value: 4, suffix: "", label: "Founding/early roles" },
   { value: 1, suffix: "M+", label: "Production AI queries" },
 ];
 
