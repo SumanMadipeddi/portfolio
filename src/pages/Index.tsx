@@ -138,31 +138,10 @@ function encodeWav(samples: Float32Array, sourceSampleRate: number): ArrayBuffer
 function renderColoredTerminalLine(text: string, lineIndex: number) {
   if (!text) return null;
 
-  // Line 0: "open-source --active"
+  // First line: "Contributor: ROIAI, OpenWork & Dimos (Multi-Agent RAG & Orchestration)"
   if (lineIndex === 0) {
-    const spaceIdx = text.indexOf(" ");
-    if (spaceIdx === -1) {
-      return (
-        <span style={{ color: "#2997ff", fontWeight: 600 }}>
-          {text}
-        </span>
-      );
-    } else {
-      const commandPart = text.substring(0, spaceIdx);
-      const rest = text.substring(spaceIdx);
-      return (
-        <>
-          <span style={{ color: "#2997ff", fontWeight: 600 }}>{commandPart}</span>
-          <span>{rest}</span>
-        </>
-      );
-    }
-  }
-
-  // Line 1: "Contributor: OpenWork & Dimos (Multi-Agent RAG & Orchestration)"
-  if (lineIndex === 1) {
     const parts: React.ReactNode[] = [];
-    const regex = /(Contributor:?|Contrib|Contri|Contr|Cont|Con)|(OpenWork|OpenWor|OpenWo|OpenW|Open|Ope|Op)|(Dimos|Dimo|Dim|Di)|(\([^)]*\)?)/g;
+    const regex = /(Contributor:?|Contrib|Contri|Contr|Cont|Con)|(OpenWork|OpenWor|OpenWo|OpenW|Open|Ope|Op)|(Dimos|Dimo|Dim|Di)|(ROIAI|ROIA|ROI|RO)|(\([^)]*\)?)/g;
     let lastIndex = 0;
     let match: RegExpExecArray | null;
 
@@ -206,6 +185,25 @@ function renderColoredTerminalLine(text: string, lineIndex: number) {
             className="terminal-link"
             style={{
               color: "#ff9f0a",
+              fontWeight: 600,
+              textDecoration: "underline",
+              textUnderlineOffset: "3px",
+              cursor: "pointer",
+            }}
+          >
+            {matchedStr}
+          </a>
+        );
+      } else if (/^RO/.test(matchedStr)) {
+        parts.push(
+          <a
+            key={`m-${match.index}`}
+            href="https://roiaione.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="terminal-link"
+            style={{
+              color: "#30d158",
               fontWeight: 600,
               textDecoration: "underline",
               textUnderlineOffset: "3px",
@@ -969,7 +967,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     query.includes("opportunity") ||
     query.includes("opportunities")
   ) {
-    return `Suman is open to Founding AI Engineer and Senior AI Software Engineer roles at AI-Native startups and fast-growing teams in the SF Bay Area (San Jose, CA) or remote. Feel free to reach out directly at madipeddisuman@gmail.com or via LinkedIn!`;
+    return `Suman is open to Founding Member of Technical Staff and Senior AI Software Engineer roles at AI-Native startups and fast-growing teams in the SF Bay Area (San Jose, CA) or remote. Feel free to reach out directly at madipeddisuman@gmail.com or via LinkedIn!`;
   }
 
   if (
@@ -979,7 +977,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     query.includes("skills") ||
     query.includes("background")
   ) {
-    return `1. Founding AI Engineer: Owns architecture, ML infra, and product roadmap from day one.
+    return `1. Founding Member of Technical Staff: Owns architecture, ML infra, and product roadmap from day one.
 2. Agentic Systems & Multi-Agent Orchestration: LangGraph, GraphRAG, and autonomous decision pipelines.
 3. Production LLM Scale: Shipped to 100K+ users, 1M+ queries/month, 10x cost reduction via vLLM quantization, full LangSmith observability.`;
   }
@@ -1001,7 +999,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     return `You can reach Suman Madipeddi directly via email at madipeddisuman@gmail.com, phone at +1 (602) 565-9192, or connect on LinkedIn at linkedin.com/in/suman-madipeddi.`;
   }
 
-  return `Suman is a Founding AI Engineer specializing in agentic AI systems, LLM infrastructure, and production ML. You can reach out directly at madipeddisuman@gmail.com or connect on LinkedIn at linkedin.com/in/suman-madipeddi.`;
+  return `Suman is a Founding Member of Technical Staff specializing in agentic AI systems, LLM infrastructure, and production ML. You can reach out directly at madipeddisuman@gmail.com or connect on LinkedIn at linkedin.com/in/suman-madipeddi.`;
 };
 
     try {
@@ -1692,7 +1690,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
       <section id="hero">
         <div className="hero-layout">
           <div className="hero-main">
-            <div className="hero-eyebrow">Founding AI Engineer - Agentic AI Systems</div>
+            <div className="hero-eyebrow">Founding MTS - Agentic Systems</div>
             <h1 className="hero-name">
               Suman
               <br />
@@ -1704,7 +1702,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
               learn, and scale.
             </div>
             <p className="hero-desc">
-              Founding AI Engineer specializing in agentic systems, LLM Evals, and production AI/ML. I turn research into scalable products.
+              Member of Technical Staff specializing in agentic systems, LLM Evals, and production AI/ML. I turn research into scalable products.
             </p>
             <div className="hero-chips flex flex-wrap gap-3" style={{ marginTop: "16px" }}>
               <a
@@ -1833,7 +1831,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         <div className="bento">
           <div className="card card-span-6 card-about-main reveal">
             <div className="card-tag">Background</div>
-            <div className="card-title">Founding Engineer and AI Systems Architect</div>
+            <div className="card-title">Founding MTS and AI Systems Architect</div>
             <div className="card-body" style={{ marginTop: 10 }}>
               I build production AI systems that run in production, scale under load. Multi-agent orchestration, LLM pipelines, computer use voice agents and full-stack infrastructure. Been the founding AI hire twice. Owned the architecture, the 3am incidents, and the roadmap.
               <br />

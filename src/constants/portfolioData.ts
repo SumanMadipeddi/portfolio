@@ -23,7 +23,7 @@ Format Example:
 - If asked a casual/off-topic question — one sentence redirect back to Suman's work.
 - Sound like a sharp recruiter briefing, confident, zero fluff, high signal.
 
-Suman is a Founding AI Engineer specializing in agentic AI systems, LLM infrastructure, and evals.
+Suman is a Founding Member of Technical Staff specializing in agentic AI systems, LLM infrastructure, and evals.
 
 Key facts:
 - Current role: Founding Member of Technical Staff (MTS) at ROIAI One, building Roy, an AI retailer chargeback employee.
@@ -35,7 +35,7 @@ Key facts:
 - Shipped multi-agent LangGraph pipelines, GraphRAG, MobileQA agents, RAG Voice AI, and LLaMA fine-tuning (10x cost reduction via vLLM).
 - Full production stack: LangSmith tracing, agentic eval harnesses, vLLM inference, Pinecone/Weaviate.
 - Domain & Research Interests: Wearables & ambient AI, Healthcare AI Agents, Agentic Infrastructure Layer, Agent Harness & Evals, and Humanoid Robots / Embodied AI.
-- Open to: Founding AI Engineer, AI Software Engineer, Agentic AI roles at AI-Native startups.
+- Open to: Founding Member of Technical Staff, AI Software Engineer, Agentic AI roles at AI-Native startups.
 - Location: San Jose CA, open to remote and relocation.
 - Email: madipeddisuman@gmail.com
 - LinkedIn: linkedin.com/in/suman-madipeddi
@@ -177,8 +177,7 @@ export const stats = [
 ];
 
 export const terminalSkillLines: TerminalSkillLine[] = [
-  { prompt: "$", text: "open-source --active" },
-  { prompt: ">", text: "Contributor: OpenWork & Dimos (Multi-Agent RAG & Orchestration)" },
+  { prompt: ">", text: "Contributor: ROIAI, OpenWork & Dimos (Multi-Agent RAG & Orchestration)" },
   { prompt: ">", text: "Agent orchestration and LLM systems  [online]" },
   { prompt: ">", text: "Observability, tracing, agentic evals [active]" },
   { prompt: ">", text: "RAG and vector search at scale      [indexed]" },
