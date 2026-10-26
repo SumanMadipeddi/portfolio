@@ -92,14 +92,14 @@ export const projects: Project[] = [
     githubLink: "https://medium.com/@madipeddisuman/the-next-ai-bottleneck-isnt-models-it-s-environments-b7fa0b632bc4",
     demoLink: "https://www.linkedin.com/feed/update/urn:li:activity:7475300633395347456/",
   },
-  {
-    name: "Financial Decision Infrastructure",
-    desc: "Finance-grade AI infra for chargebacks, dispute evidence reconciliation, deterministic controls, and human-in-the-loop financial operations.",
-    stack: ["Financial AI", "LangGraph", "FastAPI", "Python", "Evidence Graph", "OpenAI"],
-    image: financialInfraImage,
-    githubLink: "https://github.com/SumanMadipeddi/Financial-agent-chargebacks",
-    demoLink: "",
-  },
+  // {
+  //   name: "Financial Decision Infrastructure",
+  //   desc: "Finance-grade AI infra for chargebacks, dispute evidence reconciliation, deterministic controls, and human-in-the-loop financial operations.",
+  //   stack: ["Financial AI", "LangGraph", "FastAPI", "Python", "Evidence Graph", "OpenAI"],
+  //   image: financialInfraImage,
+  //   githubLink: "https://github.com/SumanMadipeddi/Financial-agent-chargebacks",
+  //   demoLink: "",
+  // },
   {
     name: "GraphRAG Multi Agent",
     desc: "Knowledge Graph extraction from unstructured PDFs using multi-agent workflows for multi hop reasoning.",
