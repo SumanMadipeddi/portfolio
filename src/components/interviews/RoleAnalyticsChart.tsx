@@ -1,11 +1,22 @@
 import { useMemo } from "react";
 import { InterviewEvent } from "@/types/interview";
 import { computeRoleCategoryAnalytics } from "@/lib/analytics/roleMetrics";
-import { Info } from "lucide-react";
 
-function formatRate(fromCount: number, toCount: number, rate: number) {
-  if (fromCount === 0 || toCount === 0) return "—";
-  return `${rate}%`;
+interface RoleAnalyticsChartProps {
+  events: InterviewEvent[];
+}
+
+function pipelineProgress(item: {
+  recruiterCount: number;
+  technicalCount: number;
+  finalCount: number;
+  offerCount: number;
+}) {
+  if (item.offerCount > 0) return 100;
+  if (item.finalCount > 0) return 75;
+  if (item.technicalCount > 0) return 50;
+  if (item.recruiterCount > 0) return 25;
+  return 0;
 }
 
 export function RoleAnalyticsChart({ events }: RoleAnalyticsChartProps) {
@@ -18,8 +29,6 @@ export function RoleAnalyticsChart({ events }: RoleAnalyticsChartProps) {
       .filter((item) => item.totalRounds > 0)
       .sort((a, b) => b.lastInterviewAt - a.lastInterviewAt || b.totalRounds - a.totalRounds);
   }, [events]);
-
-  const maxTotal = Math.max(...analytics.map((a) => a.totalRounds), 1);
 
   return (
     <div className="iv-card">
@@ -57,6 +66,54 @@ export function RoleAnalyticsChart({ events }: RoleAnalyticsChartProps) {
         )}
         {analytics.map((item) => {
           const { totalRounds } = item;
+          const progress = pipelineProgress(item);
+          const companyLabel = item.company && item.company !== "Unknown company" ? item.company : null;
+          const stages = [
+            item.recruiterCount > 0 && {
+              key: "recruiter",
+              count: item.recruiterCount,
+              color: "#2997ff",
+              title: `Recruiter Screens: ${item.recruiterCount}`,
+              label: "Recruiter",
+              percent: "25%",
+              percentColor: "#2997ff",
+            },
+            item.technicalCount > 0 && {
+              key: "technical",
+              count: item.technicalCount,
+              color: "#bf5af2",
+              title: `Technical Rounds: ${item.technicalCount}`,
+              label: "Tech",
+              percent: "50%",
+              percentColor: "#bf5af2",
+            },
+            item.finalCount > 0 && {
+              key: "final",
+              count: item.finalCount,
+              color: "#ff9f0a",
+              title: `Final / Onsite: ${item.finalCount}`,
+              label: "Final",
+              percent: "75%",
+              percentColor: "#ff9f0a",
+            },
+            item.offerCount > 0 && {
+              key: "offer",
+              count: item.offerCount,
+              color: "#30d158",
+              title: `Offers: ${item.offerCount}`,
+              label: "Offer",
+              percent: "100%",
+              percentColor: "#30d158",
+            },
+          ].filter(Boolean) as Array<{
+            key: string;
+            count: number;
+            color: string;
+            title: string;
+            label: string;
+            percent: string;
+            percentColor: string;
+          }>;
 
           return (
             <div
@@ -67,74 +124,54 @@ export function RoleAnalyticsChart({ events }: RoleAnalyticsChartProps) {
               <div className="flex items-center justify-between w-full gap-3">
                 <span className="iv-row-title flex flex-col items-start gap-0.5 min-w-0">
                   <span className="truncate">{item.category}</span>
-                  {item.company && (
-                    <span className="iv-row-meta font-normal normal-case tracking-normal">{item.company}</span>
+                  {companyLabel && (
+                    <span className="iv-row-meta font-normal normal-case tracking-normal">{companyLabel}</span>
                   )}
                 </span>
                 <span className="iv-row-meta shrink-0">
                   {totalRounds} {totalRounds === 1 ? "round" : "rounds"}
+                  {` · ${progress}%`}
                   {item.offerCount > 0 ? ` · ${item.offerCount} offer` : ""}
                 </span>
               </div>
 
-              <div className="h-6 w-full rounded-full overflow-hidden flex gap-1 bg-[var(--bg3)] p-0.5">
-                {item.recruiterCount > 0 && (
-                  <div
-                    style={{ width: `${(item.recruiterCount / maxTotal) * 100}%`, background: "#2997ff" }}
-                    className="h-full rounded-full flex items-center justify-center text-[10px] font-semibold text-white"
-                    title={`Recruiter Screens: ${item.recruiterCount}`}
-                  >
-                    {item.recruiterCount}
+              <div className="w-full">
+                <div className="h-6 w-full rounded-full bg-[var(--bg3)] p-0.5">
+                  <div className="h-full flex gap-0.5 min-w-0" style={{ width: `${Math.max(progress, 8)}%` }}>
+                    {stages.map((stage) => (
+                      <div
+                        key={stage.key}
+                        style={{ flexGrow: stage.count, background: stage.color }}
+                        className="h-full min-w-[22px] rounded-full flex items-center justify-center text-[10px] font-semibold text-white"
+                        title={stage.title}
+                      >
+                        {stage.count}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {stages.length > 0 && (
+                  <div className="flex gap-0.5 mt-1" style={{ width: `${Math.max(progress, 8)}%` }}>
+                    {stages.map((stage) => (
+                      <div
+                        key={`${stage.key}-label`}
+                        style={{ flexGrow: stage.count, flexBasis: 0 }}
+                        className="min-w-[22px] text-center text-[10px] leading-tight"
+                      >
+                        {stage.percent ? (
+                          <>
+                            <div className="truncate" style={{ color: stage.percentColor }}>
+                              {stage.label}
+                            </div>
+                            <div className="font-medium" style={{ color: stage.percentColor }}>
+                              {stage.percent}
+                            </div>
+                          </>
+                        ) : null}
+                      </div>
+                    ))}
                   </div>
                 )}
-                {item.technicalCount > 0 && (
-                  <div
-                    style={{ width: `${(item.technicalCount / maxTotal) * 100}%`, background: "#bf5af2" }}
-                    className="h-full rounded-full flex items-center justify-center text-[10px] font-semibold text-white"
-                    title={`Technical Rounds: ${item.technicalCount}`}
-                  >
-                    {item.technicalCount}
-                  </div>
-                )}
-                {item.finalCount > 0 && (
-                  <div
-                    style={{ width: `${(item.finalCount / maxTotal) * 100}%`, background: "#ff9f0a" }}
-                    className="h-full rounded-full flex items-center justify-center text-[10px] font-semibold text-white"
-                    title={`Final / Onsite: ${item.finalCount}`}
-                  >
-                    {item.finalCount}
-                  </div>
-                )}
-                {item.offerCount > 0 && (
-                  <div
-                    style={{ width: `${(item.offerCount / maxTotal) * 100}%`, background: "#30d158" }}
-                    className="h-full rounded-full flex items-center justify-center text-[10px] font-semibold text-white"
-                    title={`Offers: ${item.offerCount}`}
-                  >
-                    {item.offerCount}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between text-xs text-[var(--text3)] w-full">
-                <span>
-                  Screen → Tech:{" "}
-                  <strong className="text-[var(--accent)] font-medium">
-                    {formatRate(item.recruiterCount, item.technicalCount, item.screenToTechRate)}
-                  </strong>
-                </span>
-                <span>
-                  Tech → Final:{" "}
-                  <strong className="text-[var(--purple)] font-medium">
-                    {formatRate(item.technicalCount, item.finalCount, item.techToFinalRate)}
-                  </strong>
-                </span>
-                <span>
-                  Final → Offer:{" "}
-                  <strong className="text-[var(--green)] font-medium">
-                    {formatRate(item.finalCount, item.offerCount, item.finalToOfferRate)}
-                  </strong>
-                </span>
               </div>
             </div>
           );

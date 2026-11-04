@@ -246,6 +246,14 @@ function extractCompanyFromTitle(summary: string): string | null {
   const atMatch = summary.match(/@\s*([A-Za-z0-9&.\- ]{2,40})/);
   if (atMatch?.[1] && !JUNK_TITLE.test(atMatch[1].trim())) return atMatch[1].trim();
 
+  const withMatch = summary.match(
+    /(?:interview|call|screen|chat|meeting)?\s*(?:with|at)\s+([A-Z][A-Za-z0-9&.\-]*(?:\s+[A-Z][A-Za-z0-9&.\-]*){0,3})/
+  );
+  if (withMatch?.[1]) {
+    const name = withMatch[1].trim();
+    if (!JUNK_TITLE.test(name) && !looksLikeRole(name)) return name;
+  }
+
   const parenMatch = summary.match(/\(([A-Za-z0-9&.\- ]{2,40})\)/);
   if (parenMatch?.[1] && !looksLikeRole(parenMatch[1]) && !JUNK_TITLE.test(parenMatch[1])) {
     return parenMatch[1].trim();
