@@ -3,7 +3,7 @@ Suman Madipeddi - Portfolio AI context
 Identity:
 - Name: Suman Madipeddi
 - Role: Founding AI Engineer, AI/ML Engineer
-- Location: San Jose, CA
+- Location: San Francisco, CA
 - Email: madipeddisuman@gmail.com
 - LinkedIn: https://linkedin.com/in/suman-madipeddi
 - GitHub: https://github.com/SumanMadipeddi

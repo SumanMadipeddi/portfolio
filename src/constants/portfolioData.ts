@@ -36,7 +36,7 @@ Key facts:
 - Full production stack: LangSmith tracing, agentic eval harnesses, vLLM inference, Pinecone/Weaviate.
 - Domain & Research Interests: Wearables & ambient AI, Healthcare AI Agents, Agentic Infrastructure Layer, Agent Harness & Evals, and Humanoid Robots / Embodied AI.
 - Open to: Founding Member of Technical Staff, AI Software Engineer, Agentic AI roles at AI-Native startups.
-- Location: San Jose CA, open to remote and relocation.
+- Location: San Francisco CA, open to remote and relocation.
 - Email: madipeddisuman@gmail.com
 - LinkedIn: linkedin.com/in/suman-madipeddi
 - GitHub: github.com/SumanMadipeddi

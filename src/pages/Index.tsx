@@ -967,7 +967,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     query.includes("opportunity") ||
     query.includes("opportunities")
   ) {
-    return `Suman is open to Founding Member of Technical Staff and Senior AI Software Engineer roles at AI-Native startups and fast-growing teams in the SF Bay Area (San Jose, CA) or remote. Feel free to reach out directly at madipeddisuman@gmail.com or via LinkedIn!`;
+    return `Suman is open to Founding Member of Technical Staff and Senior AI Software Engineer roles at AI-Native startups and fast-growing teams in the San Francisco Bay Area (San Francisco, CA) or remote. Feel free to reach out directly at madipeddisuman@gmail.com or via LinkedIn!`;
   }
 
   if (
@@ -2024,7 +2024,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
 
         <div className="bento contact-bento">
           <a
-            href="https://maps.google.com/?q=San+Jose,CA"
+            href="https://maps.google.com/?q=San+Francisco,CA"
             target="_blank"
             rel="noreferrer"
             className="card card-span-7 reveal location-card-link"
@@ -2034,7 +2034,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
                 <MapPin size={13} /> Location
               </div>
               <div className="card-title" style={{ fontSize: 32, fontWeight: 600, marginTop: 14, marginBottom: 4 }}>
-                San Jose
+                San Francisco
               </div>
               <div style={{ color: "var(--text2)", fontSize: 16, fontWeight: 400, marginBottom: 12 }}>
                 California, USA
@@ -2046,8 +2046,8 @@ const getSmartFallbackResponse = (userQuery: string): string => {
 
             <div className="location-map-grid">
               <iframe
-                title="San Jose Map"
-                src="https://maps.google.com/maps?q=San%20Jose,%20CA&t=&z=11&ie=UTF8&iwloc=&output=embed"
+                title="San Francisco Map"
+                src="https://maps.google.com/maps?q=San%20Francisco,%20CA&t=&z=11&ie=UTF8&iwloc=&output=embed"
                 loading="lazy"
               />
             </div>
