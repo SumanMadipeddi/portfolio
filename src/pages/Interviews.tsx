@@ -8,7 +8,7 @@ import {
   setGoogleCalendarConnected,
 } from "@/lib/google-calendar/client";
 import { fetchLiveGoogleCalendarEvents } from "@/lib/google-calendar/fetch-events";
-import { getInterviewEvents, updateInterviewEvent, getCompaniesFromEvents, clearInterviewEvents } from "@/lib/interview-storage";
+import { getInterviewEvents, updateInterviewEvent, clearInterviewEvents } from "@/lib/interview-storage";
 import { computeOverallMetrics, filterInterviewEvents } from "@/lib/analytics/interviewMetrics";
 import { getFilterRangeStart, isInInterviewWindow } from "@/lib/interview-window";
 import { MetricCard } from "@/components/interviews/MetricCard";
@@ -191,27 +191,22 @@ export default function Interviews() {
     }
   };
 
-  const allTimeFilters = useMemo(
-    () => ({
-      ...filters,
-      searchQuery: "",
-      companyId: "all" as const,
-      roleId: "all",
-      dateRange: "all" as const,
-    }),
-    [filters.category, filters.stage, filters.status]
-  );
-  const allTimeEvents = useMemo(
-    () => filterInterviewEvents(events, allTimeFilters),
-    [events, allTimeFilters]
-  );
   const filteredEvents = useMemo(
     () => filterInterviewEvents(events, { ...filters, searchQuery: "" }),
     [events, filters]
   );
-  const metrics = useMemo(() => computeOverallMetrics(allTimeEvents), [allTimeEvents]);
-  const companies = useMemo(() => getCompaniesFromEvents(events), [events]);
+  const metrics = useMemo(() => computeOverallMetrics(filteredEvents), [filteredEvents]);
   const timelineStart = useMemo(() => getFilterRangeStart(filters.dateRange), [filters.dateRange]);
+  const rangeLabel =
+    filters.dateRange === "7d"
+      ? "Last 7 days"
+      : filters.dateRange === "30d"
+        ? "Last 30 days"
+        : filters.dateRange === "90d"
+          ? "Last 90 days"
+          : filters.dateRange === "6m"
+            ? "Last 6 months"
+            : "Since Aug 2024";
 
   const handleSelectEvent = (evt: InterviewEvent) => {
     setSelectedEvent(evt);
@@ -332,6 +327,7 @@ export default function Interviews() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <DashboardFilters filters={filters} onChange={setFilters} />
             {isGoogleConnected ? (
               <button
                 onClick={handleDisconnectGoogleCalendar}
@@ -372,13 +368,13 @@ export default function Interviews() {
           <MetricCard
             title="Active Companies"
             value={metrics.activeCompanies}
-            subtext="Since Aug 2024 · unique companies"
+            subtext={`${rangeLabel} · unique companies`}
             icon={<Building2 className="h-4 w-4" />}
           />
           <MetricCard
             title="Active Roles"
             value={metrics.activeRoles}
-            subtext="Since Aug 2024 · unique roles"
+            subtext={`${rangeLabel} · unique roles`}
             icon={<Briefcase className="h-4 w-4" />}
           />
           <MetricCard
@@ -403,13 +399,6 @@ export default function Interviews() {
           />
         </section>
 
-        <DashboardFilters
-          filters={filters}
-          onChange={setFilters}
-          companies={companies}
-          onSelectEvent={handleSelectEvent}
-        />
-
         <InterviewJourneyChart
           events={filteredEvents}
           rangeStart={timelineStart}
@@ -420,8 +409,8 @@ export default function Interviews() {
         <RoleAnalyticsChart events={filteredEvents} />
 
         <section className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <NeedsAttention events={events} onSelectEvent={handleSelectEvent} />
-          <UpcomingInterviews events={events} onSelectEvent={handleSelectEvent} />
+          <NeedsAttention events={filteredEvents} onSelectEvent={handleSelectEvent} />
+          <UpcomingInterviews events={filteredEvents} onSelectEvent={handleSelectEvent} />
         </section>
       </main>
 

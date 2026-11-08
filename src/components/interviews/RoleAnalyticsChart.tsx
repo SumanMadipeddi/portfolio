@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { InterviewEvent } from "@/types/interview";
 import { computeRoleCategoryAnalytics } from "@/lib/analytics/roleMetrics";
 
@@ -6,20 +7,45 @@ interface RoleAnalyticsChartProps {
   events: InterviewEvent[];
 }
 
-function pipelineProgress(item: {
-  recruiterCount: number;
-  technicalCount: number;
-  finalCount: number;
-  offerCount: number;
-}) {
-  if (item.offerCount > 0) return 100;
-  if (item.finalCount > 0) return 75;
-  if (item.technicalCount > 0) return 50;
-  if (item.recruiterCount > 0) return 25;
-  return 0;
+const STAGES = [
+  { key: "screen", label: "Screen", color: "#2997ff" },
+  { key: "technical", label: "Technical", color: "#bf5af2" },
+  { key: "final", label: "Final", color: "#ff9f0a" },
+  { key: "offer", label: "Offer", color: "#30d158" },
+] as const;
+
+type StageKey = (typeof STAGES)[number]["key"];
+
+function stageCount(
+  item: {
+    recruiterCount: number;
+    technicalCount: number;
+    finalCount: number;
+    offerCount: number;
+  },
+  key: StageKey
+) {
+  if (key === "screen") return item.recruiterCount;
+  if (key === "technical") return item.technicalCount;
+  if (key === "final") return item.finalCount;
+  return item.offerCount;
+}
+
+function stageShare(count: number, total: number) {
+  if (count <= 0 || total <= 0) return 0;
+  return Math.round((count / total) * 100);
 }
 
 export function RoleAnalyticsChart({ events }: RoleAnalyticsChartProps) {
+  const [tip, setTip] = useState<{
+    label: string;
+    count: number;
+    total: number;
+    color: string;
+    x: number;
+    y: number;
+  } | null>(null);
+
   const analytics = useMemo(() => {
     return computeRoleCategoryAnalytics(events)
       .map((item) => ({
@@ -33,8 +59,13 @@ export function RoleAnalyticsChart({ events }: RoleAnalyticsChartProps) {
   return (
     <div className="iv-card">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div>
+        <div className="flex items-baseline gap-2 min-w-0">
           <div className="card-title">Interview Activity</div>
+          {analytics.length > 0 && (
+            <span className="iv-row-meta">
+              {analytics.length} {analytics.length === 1 ? "role" : "roles"}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text2)]">
@@ -66,117 +97,80 @@ export function RoleAnalyticsChart({ events }: RoleAnalyticsChartProps) {
         )}
         {analytics.map((item) => {
           const { totalRounds } = item;
-          const progress = pipelineProgress(item);
-          const companyLabel = item.company && item.company !== "Unknown company" ? item.company : null;
-          const stages = [
-            item.recruiterCount > 0 && {
-              key: "recruiter",
-              count: item.recruiterCount,
-              color: "#2997ff",
-              title: `Recruiter Screens: ${item.recruiterCount}`,
-              label: "Recruiter",
-              percent: "25%",
-              percentColor: "#2997ff",
-            },
-            item.technicalCount > 0 && {
-              key: "technical",
-              count: item.technicalCount,
-              color: "#bf5af2",
-              title: `Technical Rounds: ${item.technicalCount}`,
-              label: "Tech",
-              percent: "50%",
-              percentColor: "#bf5af2",
-            },
-            item.finalCount > 0 && {
-              key: "final",
-              count: item.finalCount,
-              color: "#ff9f0a",
-              title: `Final / Onsite: ${item.finalCount}`,
-              label: "Final",
-              percent: "75%",
-              percentColor: "#ff9f0a",
-            },
-            item.offerCount > 0 && {
-              key: "offer",
-              count: item.offerCount,
-              color: "#30d158",
-              title: `Offers: ${item.offerCount}`,
-              label: "Offer",
-              percent: "100%",
-              percentColor: "#30d158",
-            },
-          ].filter(Boolean) as Array<{
-            key: string;
-            count: number;
-            color: string;
-            title: string;
-            label: string;
-            percent: string;
-            percentColor: string;
-          }>;
+          const visibleStages = STAGES.filter((stage) => stageCount(item, stage.key) > 0);
 
           return (
-            <div
-              key={`${item.company || ""}::${item.category}`}
-              className="iv-row"
-              style={{ cursor: "default", alignItems: "stretch", flexDirection: "column", gap: 10 }}
-            >
+            <div key={`${item.company || ""}::${item.category}`} className="iv-activity-item">
               <div className="flex items-center justify-between w-full gap-3">
                 <span className="iv-row-title flex flex-col items-start gap-0.5 min-w-0">
-                  <span className="truncate">{item.category}</span>
-                  {companyLabel && (
-                    <span className="iv-row-meta font-normal normal-case tracking-normal">{companyLabel}</span>
+                  <span className="truncate max-w-full">{item.category}</span>
+                  {item.company && (
+                    <span className="iv-row-meta font-normal normal-case tracking-normal">
+                      {item.company}
+                    </span>
                   )}
                 </span>
                 <span className="iv-row-meta shrink-0">
                   {totalRounds} {totalRounds === 1 ? "round" : "rounds"}
-                  {` · ${progress}%`}
                   {item.offerCount > 0 ? ` · ${item.offerCount} offer` : ""}
                 </span>
               </div>
 
-              <div className="w-full">
-                <div className="h-6 w-full rounded-full bg-[var(--bg3)] p-0.5">
-                  <div className="h-full flex gap-0.5 min-w-0" style={{ width: `${Math.max(progress, 8)}%` }}>
-                    {stages.map((stage) => (
-                      <div
-                        key={stage.key}
-                        style={{ flexGrow: stage.count, background: stage.color }}
-                        className="h-full min-w-[22px] rounded-full flex items-center justify-center text-[10px] font-semibold text-white"
-                        title={stage.title}
-                      >
-                        {stage.count}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                {stages.length > 0 && (
-                  <div className="flex gap-0.5 mt-1" style={{ width: `${Math.max(progress, 8)}%` }}>
-                    {stages.map((stage) => (
-                      <div
-                        key={`${stage.key}-label`}
-                        style={{ flexGrow: stage.count, flexBasis: 0 }}
-                        className="min-w-[22px] text-center text-[10px] leading-tight"
-                      >
-                        {stage.percent ? (
-                          <>
-                            <div className="truncate" style={{ color: stage.percentColor }}>
-                              {stage.label}
-                            </div>
-                            <div className="font-medium" style={{ color: stage.percentColor }}>
-                              {stage.percent}
-                            </div>
-                          </>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                )}
+              <div className="iv-activity-bar" aria-label={`${item.category} stages`}>
+                {visibleStages.map((stage) => {
+                  const count = stageCount(item, stage.key);
+                  return (
+                    <div
+                      key={stage.key}
+                      className="iv-activity-bar-seg"
+                      style={{ flexGrow: count, background: stage.color }}
+                      aria-label={`${stage.label}: ${count} of ${totalRounds}`}
+                      onMouseEnter={(event) => {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        setTip({
+                          label: stage.label,
+                          count,
+                          total: totalRounds,
+                          color: stage.color,
+                          x: rect.left + rect.width / 2,
+                          y: rect.top,
+                        });
+                      }}
+                      onMouseLeave={() => setTip(null)}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="iv-activity-rates">
+                {visibleStages.map((stage) => {
+                  const count = stageCount(item, stage.key);
+                  return (
+                    <div
+                      key={stage.key}
+                      className="iv-activity-rate"
+                      style={{ flexGrow: count, color: stage.color }}
+                    >
+                      {stage.label} — {stageShare(count, totalRounds)}%
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );
         })}
       </div>
+
+      {tip &&
+        createPortal(
+          <div className="iv-activity-tip" style={{ left: tip.x, top: tip.y }} role="tooltip">
+            <span className="iv-activity-tip-dot" style={{ background: tip.color }} />
+            <span>
+              {tip.label} — {tip.count} of {tip.total}
+            </span>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
