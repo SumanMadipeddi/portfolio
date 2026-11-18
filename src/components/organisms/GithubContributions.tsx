@@ -197,7 +197,7 @@ export const GithubContributions = ({ username = "SumanMadipeddi" }: { username?
   return (
     <div className="relative flex h-full flex-col justify-between" ref={containerRef}>
       <div className="flex-grow flex flex-col justify-between">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <a
             href={`https://github.com/${username}`}
             target="_blank"
@@ -215,7 +215,7 @@ export const GithubContributions = ({ username = "SumanMadipeddi" }: { username?
           </span>
         </div>
 
-        <div className="flex-1 flex items-center overflow-hidden scrollbar-hide" ref={scrollRef} style={{ marginTop: "12px", minHeight: "95px" }}>
+        <div className="flex-1 flex items-center overflow-x-auto scrollbar-hide" ref={scrollRef} style={{ marginTop: "12px", minHeight: "95px" }}>
           <div className="flex gap-[3px] min-w-max justify-end w-full">
             {displayedWeeks.map((week, i) => (
               <div key={i} className="flex flex-col gap-[3px]">

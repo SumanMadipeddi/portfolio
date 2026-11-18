@@ -31,11 +31,12 @@ export function InterviewHoverCard({ event, onOpenDrawer, onViewRole }: Intervie
   const interviewer = validInterviewers[0] || {
     name: `${event.company} Hiring Team`,
     title: "Interview Panel",
+    avatar: undefined as string | undefined,
   };
   const location = getInterviewDisplayLocation(event);
 
   return (
-    <div className="w-[340px] iv-card iv-card-sm z-50 animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
+    <div className="w-[min(340px,calc(100vw-24px))] iv-card iv-card-sm z-50 animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
       <div className="flex items-start gap-3 mb-4">
         <div className="h-11 w-11 rounded-xl border border-[var(--border)] bg-[var(--bg3)] flex items-center justify-center overflow-hidden shrink-0">
           {event.companyLogo ? (

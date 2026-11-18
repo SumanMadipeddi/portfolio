@@ -895,12 +895,13 @@ html:not(.dark) .dither-btn__label {
 .v2 .section-title .tw-inline {
   display: inline-flex;
   align-items: center;
-  min-width: 10ch;
+  min-width: min(10ch, 100%);
+  max-width: 100%;
   white-space: nowrap;
 }
 
 .v2 .section-title .tw-wide {
-  min-width: 14ch;
+  min-width: min(14ch, 100%);
 }
 
 .v2 .hero-tw-cursor {
@@ -1714,7 +1715,7 @@ html:not(.dark) .dither-btn__label {
   position: absolute;
   bottom: 70px;
   right: 0;
-  width: 340px;
+  width: min(340px, calc(100vw - 32px));
   max-height: min(78vh, 500px);
   background: rgba(245, 248, 255, 0.97);
   border: 1px solid var(--border-hover);
@@ -1971,6 +1972,8 @@ html:not(.dark) .dither-btn__label {
 
 .v2 .chat-input {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   background: var(--bg3);
   border: 1px solid var(--border);
   border-radius: 980px;
@@ -2952,8 +2955,8 @@ html:not(.dark) .dither-btn__label {
   }
 
   .v2 .chat-panel {
-    width: 340px;
-    max-height: calc(100vh - 140px);
+    width: min(340px, calc(100vw - 32px));
+    max-height: calc(100dvh - 140px);
   }
 
   .v2 #contact {
@@ -2972,6 +2975,12 @@ html:not(.dark) .dither-btn__label {
   .v2 .nav-social-pill {
     display: none;
   }
+
+  .v2 .section-title .tw-inline,
+  .v2 .section-title .tw-wide {
+    min-width: 0;
+    white-space: normal;
+  }
 }
 
 @media (max-width: 480px) {
@@ -2981,6 +2990,14 @@ html:not(.dark) .dither-btn__label {
   }
   .v2 .nav-logo {
     gap: 6px;
+  }
+  .v2 #ai-chat {
+    right: 16px;
+    bottom: 16px;
+  }
+  .v2 .chat-panel {
+    width: min(340px, calc(100vw - 32px));
+    max-height: calc(100dvh - 110px);
   }
 }
 

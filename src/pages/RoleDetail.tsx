@@ -74,7 +74,7 @@ export default function RoleDetail() {
             <span className="iv-badge iv-badge-green">{targetRole.status}</span>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 text-sm pt-4 border-t border-[var(--border)]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm pt-4 border-t border-[var(--border)]">
             <div>
               <span className="card-tag">Applied Date</span>
               <span className="font-medium text-[var(--text)]">{targetRole.appliedDate}</span>
