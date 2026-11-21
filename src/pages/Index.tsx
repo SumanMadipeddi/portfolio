@@ -1648,7 +1648,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
               <span className="gradient-text">Madipeddi</span>
             </h1>
             <div className="hero-title">
-              Building <strong>AI systems</strong> that think,
+              Building <strong>Digital employees</strong> that work,
               <br />
               learn, and scale.
             </div>
