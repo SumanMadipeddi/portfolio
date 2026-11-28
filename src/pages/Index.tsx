@@ -1686,7 +1686,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
                 target="_blank"
                 rel="noreferrer"
                 className="dither-btn"
-                aria-label="Atimuss"
+                aria-label="Atimus"
               >
                 <span className="dither-btn__bg" aria-hidden="true">
                   <DitheringShader
@@ -1702,7 +1702,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
                   />
                 </span>
                 <span className="dither-btn__label flex items-center gap-1.5">
-                  Atimuss <ExternalLink size={13} />
+                  Atimus <ExternalLink size={13} />
                 </span>
               </a>
 
