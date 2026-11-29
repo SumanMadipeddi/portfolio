@@ -177,10 +177,9 @@ export const stats = [
 ];
 
 export const terminalSkillLines: TerminalSkillLine[] = [
-  { prompt: ">", text: "Contributor: ROIAI, OpenWork & Dimos (Multi-Agent RAG & Orchestration)" },
-  { prompt: ">", text: "Agent orchestration and LLM systems  [online]" },
+  { prompt: ">", text: "Contributor: ROIAI, OpenWork & Dimos" },
+  { prompt: ">", text: "Building Digital employees and self-learning agents  [online]" },
   { prompt: ">", text: "Observability, tracing, agentic evals [active]" },
-  { prompt: ">", text: "RAG and vector search at scale      [indexed]" },
   { prompt: ">", text: "MLOps, fine-tuning, inference serving  [vLLM]" },
   { prompt: ">", text: "Multi-agent pipelines & custom SDKs [shipped]" },
   { prompt: ">", text: "Cloud infra (AWS, Docker, K8s)       [scaled]" },

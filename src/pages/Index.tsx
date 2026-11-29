@@ -1784,7 +1784,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
             <div className="card-tag">Background</div>
             <div className="card-title">Founding MTS and AI Systems Architect</div>
             <div className="card-body" style={{ marginTop: 10 }}>
-              I build Digital employees: self-improving AI agents that work, learn, and scale toward AGI. Multi-agent orchestration, LLM pipelines, computer use voice agents and full-stack infra. Owned the architecture, the 3am incidents, and the roadmap.
+              I build Digital employees: self-improving AI agents that work, learn, and scale, building towards AGI. Multi-agent orchestration, LLM pipelines, computer use voice agents and full-stack infra. Owned the architecture, the 3am incidents, and the roadmap.
               <br />
               <br />
               My approach: thrive in ambiguity, ship fast, research to production.
