@@ -1984,14 +1984,13 @@ const getSmartFallbackResponse = (userQuery: string): string => {
               <div className="card-tag flex items-center gap-1.5" style={{ width: "fit-content" }}>
                 <MapPin size={13} /> Location
               </div>
-              <div className="card-title" style={{ fontSize: 32, fontWeight: 600, marginTop: 14, marginBottom: 4 }}>
-                San Francisco
-              </div>
-              <div style={{ color: "var(--text2)", fontSize: 16, fontWeight: 400, marginBottom: 12 }}>
-                California, USA
-              </div>
-              <div style={{ color: "var(--text3)", fontSize: 14, lineHeight: 1.6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                Building and scaling AI-native agentic systems in the San Francisco Bay Area.
+              <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "8px", marginTop: 10 }}>
+                <div className="card-title" style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>
+                  San Francisco
+                </div>
+                <div style={{ color: "var(--text2)", fontSize: 14.5, fontWeight: 400 }}>
+                  California, USA
+                </div>
               </div>
             </div>
 
@@ -2007,12 +2006,32 @@ const getSmartFallbackResponse = (userQuery: string): string => {
           <div className="card card-span-5 reveal reveal-delay-1 contact-side-card">
             <div className="card-tag">Get in touch</div>
             <div className="contact-links">
-              <a className="quick-link" href="mailto:madipeddisuman@gmail.com"><span className="quick-link-left"><Mail size={15} />madipeddisuman@gmail.com</span></a>
-              <a className="quick-link" href="tel:+16025659192"><span className="quick-link-left"><Phone size={15} />+1 (602) 565-9192</span></a>
-              <a className="quick-link" href="https://linkedin.com/in/suman-madipeddi" target="_blank" rel="noreferrer"><span className="quick-link-left"><Linkedin size={15} />LinkedIn</span><span>↗</span></a>
-              <a className="quick-link" href="https://github.com/SumanMadipeddi" target="_blank" rel="noreferrer"><span className="quick-link-left"><Github size={15} />GitHub</span><span>↗</span></a>
-              <a className="quick-link" href="https://medium.com/@madipeddisuman" target="_blank" rel="noreferrer"><span className="quick-link-left"><MediumIcon size={15} />Medium</span><span>↗</span></a>
-              <a className="quick-link" href="https://x.com/sumanmadipeddi" target="_blank" rel="noreferrer"><span className="quick-link-left"><XIcon size={14} />X</span><span>↗</span></a>
+              <a className="quick-link" href="mailto:madipeddisuman@gmail.com">
+                <span className="quick-link-left"><Mail size={15} />madipeddisuman@gmail.com</span>
+                <span>↗</span>
+              </a>
+              <a className="quick-link" href="tel:+16025659192">
+                <span className="quick-link-left"><Phone size={15} />+1 (602) 565-9192</span>
+                <span>↗</span>
+              </a>
+              <div className="contact-social-grid">
+                <a className="quick-link" href="https://linkedin.com/in/suman-madipeddi" target="_blank" rel="noreferrer">
+                  <span className="quick-link-left"><Linkedin size={15} />LinkedIn</span>
+                  <span>↗</span>
+                </a>
+                <a className="quick-link" href="https://github.com/SumanMadipeddi" target="_blank" rel="noreferrer">
+                  <span className="quick-link-left"><Github size={15} />GitHub</span>
+                  <span>↗</span>
+                </a>
+                <a className="quick-link" href="https://medium.com/@madipeddisuman" target="_blank" rel="noreferrer">
+                  <span className="quick-link-left"><MediumIcon size={15} />Medium</span>
+                  <span>↗</span>
+                </a>
+                <a className="quick-link" href="https://x.com/sumanmadipeddi" target="_blank" rel="noreferrer">
+                  <span className="quick-link-left"><XIcon size={14} />X</span>
+                  <span>↗</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
