@@ -631,7 +631,7 @@ html:not(.dark) .dither-btn__label {
 }
 
 .v2 .hero-name {
-  font-size: clamp(50px, 8vw, 90px);
+  font-size: clamp(40px, 6.4vw, 72px);
   font-weight: 600;
   letter-spacing: -3px;
   line-height: 1.02;
@@ -650,7 +650,7 @@ html:not(.dark) .dither-btn__label {
 }
 
 .v2 .hero-title {
-  font-size: clamp(20px, 3vw, 28px);
+  font-size: clamp(16px, 2.4vw, 22.4px);
   font-weight: 300;
   color: var(--text2);
   letter-spacing: -0.5px;
