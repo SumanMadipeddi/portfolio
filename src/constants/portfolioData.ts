@@ -183,7 +183,6 @@ export const terminalSkillLines: TerminalSkillLine[] = [
   { prompt: ">", text: "MLOps, fine-tuning, inference serving  [vLLM]" },
   { prompt: ">", text: "Multi-agent pipelines & custom SDKs [shipped]" },
   { prompt: ">", text: "Cloud infra (AWS, Docker, K8s)       [scaled]" },
-  { prompt: "#", text: "All systems operational." },
 ];
 
 export const ABOUT_WORDS_TOP = ["build and", "ship and", "scale and"];
