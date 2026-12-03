@@ -1618,22 +1618,6 @@ const getSmartFallbackResponse = (userQuery: string): string => {
             <button className="theme-btn" onClick={toggleTheme} aria-label="Toggle theme">
               {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <button className="dither-btn" onClick={() => setIsChatOpen((v) => !v)}>
-              <span className="dither-btn__bg" aria-hidden="true">
-                <DitheringShader
-                  shape="sphere"
-                  type="4x4"
-                  colorBack={theme === "dark" ? "#000000" : "#ffffff"}
-                  colorFront="#2997ff"
-                  pxSize={1.25}
-                  speed={1.5}
-                  fit="cover"
-                  scale={1.05}
-                  offsetY={0}
-                />
-              </span>
-              <span className="dither-btn__label">Ask me anything</span>
-            </button>
           </div>
         </div>
       </nav>
