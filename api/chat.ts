@@ -24,7 +24,8 @@ const OUTPUT_STYLE_PROMPT =
   "Formatting rules: keep answers complete (never cut mid-sentence). When user asks for N points/strengths/steps, return exactly N numbered lines (1., 2., 3...) with one point per line. Avoid markdown bold unless explicitly requested.";
 
 const NVIDIA_API_BASE = process.env.NVIDIA_API_BASE || "https://integrate.api.nvidia.com/v1";
-const DEFAULT_NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "meta/llama-3.1-70b-instruct";
+const DEFAULT_NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "nvidia/nemotron-3.5-super-vl-120b-a12b";
+const NVIDIA_LLM_MODEL_FALLBACK = process.env.NVIDIA_LLM_MODEL_FALLBACK || "nvidia/nemotron-3.5-bolt-e4b";
 const PROVIDER_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 10000);
 const DATA_FILE = path.join(process.cwd(), "data", "ai-data.txt");
 
@@ -143,14 +144,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
       return;
     }
-    const result = await callNvidiaChat({
-      apiKey: nvidiaKey,
-      model: DEFAULT_NVIDIA_LLM_MODEL,
-      systemPrompt: mergedSystemPrompt,
-      history,
-      message,
-    });
-    res.status(200).json(result);
+    // Try the primary model first, then the fallback model if it errors or times out.
+    const modelChain = [DEFAULT_NVIDIA_LLM_MODEL, NVIDIA_LLM_MODEL_FALLBACK]
+      .map((m) => m.trim())
+      .filter((m, i, arr) => m && arr.indexOf(m) === i);
+
+    let lastError: any = null;
+    for (const model of modelChain) {
+      try {
+        const result = await callNvidiaChat({
+          apiKey: nvidiaKey,
+          model,
+          systemPrompt: mergedSystemPrompt,
+          history,
+          message,
+        });
+        res.status(200).json({ ...result, fallbackUsed: model !== modelChain[0] });
+        return;
+      } catch (error: any) {
+        lastError = error;
+        console.warn(`[chat] model ${model} failed: ${error?.message || error}`);
+      }
+    }
+
+    throw lastError || new Error("No LLM model available.");
   } catch (error: any) {
     res.status(500).json({ error: error?.message || "Failed to process chat request." });
   }

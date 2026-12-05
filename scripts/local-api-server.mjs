@@ -89,7 +89,8 @@ const TTS_TIMEOUT_MS = Number(process.env.LLM_TTS_TIMEOUT_MS ?? 10000);
 
 const NVIDIA_API_BASE = process.env.NVIDIA_API_BASE || "https://integrate.api.nvidia.com/v1";
 const NVIDIA_STT_MODEL = process.env.NVIDIA_STT_MODEL || "openai/whisper-large-v3";
-const NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "meta/llama-3.1-70b-instruct";
+const NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "nvidia/nemotron-3.5-super-vl-120b-a12b";
+const NVIDIA_LLM_MODEL_FALLBACK = process.env.NVIDIA_LLM_MODEL_FALLBACK || "nvidia/nemotron-3.5-bolt-e4b";
 const NVIDIA_MULTIMODAL_MODEL = process.env.NVIDIA_MULTIMODAL_MODEL || "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
 const NVIDIA_TTS_MODEL = process.env.NVIDIA_TTS_MODEL || "nvidia/magpie-multilingual";
 const NVIDIA_TTS_VOICE = process.env.NVIDIA_TTS_VOICE || "Magpie-Multilingual.EN-US.Aria";
@@ -199,8 +200,20 @@ const server = http.createServer(async (req, res) => {
           error: "No NVIDIA API key configured. Add NVIDIA_API_KEY in .env.",
         });
       }
-      const result = await callNvidiaChat({ apiKey: nvidiaKey, model: NVIDIA_LLM_MODEL, systemPrompt: mergedPrompt, history, message });
-      return json(res, 200, result);
+      const modelChain = [NVIDIA_LLM_MODEL, NVIDIA_LLM_MODEL_FALLBACK]
+        .map((m) => m.trim())
+        .filter((m, i, arr) => m && arr.indexOf(m) === i);
+      let lastError = null;
+      for (const model of modelChain) {
+        try {
+          const result = await callNvidiaChat({ apiKey: nvidiaKey, model, systemPrompt: mergedPrompt, history, message });
+          return json(res, 200, { ...result, fallbackUsed: model !== modelChain[0] });
+        } catch (err) {
+          lastError = err;
+          console.warn(`[chat] model ${model} failed: ${err?.message || err}`);
+        }
+      }
+      throw lastError || new Error("No LLM model available.");
     }
 
     if (req.url === "/api/voice" && req.method === "POST") {

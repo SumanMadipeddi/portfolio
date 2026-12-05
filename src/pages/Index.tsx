@@ -975,58 +975,29 @@ const Index = () => {
     const nextHistory = [...chatHistory, nextUserMessage];
     setChatMessages((prev) => [...prev, nextUserMessage]);
 
-const getSmartFallbackResponse = (userQuery: string): string => {
-  const query = userQuery.toLowerCase().trim();
-
-  if (
-    query.includes("open to work") ||
-    query.includes("hiring") ||
-    query.includes("open for") ||
-    query.includes("role") ||
-    query.includes("job") ||
-    query.includes("available") ||
-    query.includes("opportunity") ||
-    query.includes("opportunities")
-  ) {
-    return `Suman is open to Founding Member of Technical Staff and Senior AI Software Engineer roles at AI-Native startups and fast-growing teams in the San Francisco Bay Area (San Francisco, CA) or remote. Feel free to reach out directly at madipeddisuman@gmail.com or via LinkedIn!`;
-  }
-
-  if (
-    query.includes("specialize") ||
-    query.includes("specialty") ||
-    query.includes("strengths") ||
-    query.includes("skills") ||
-    query.includes("background")
-  ) {
-    return `1. Digital Employees & Self-Improving Agents: Building autonomous AI agents that work, learn, and scale towards AGI, including Roy at ROIAI One.
+const SUGGESTION_DEFAULT_ANSWERS: Record<string, string> = {
+  "what do you specialize in?": `1. Digital Employees & Self-Improving Agents: Building autonomous AI agents that work, learn, and scale towards AGI, including Roy at ROIAI One.
 2. Multi-Agent Orchestration & Evals: LangGraph pipelines, GraphRAG, RL environments, LangSmith observability, and agentic eval harnesses.
-3. Production LLM Scale: Shipped Python SDKs and APIs to 100K+ users (1M+ queries/month) and cut inference costs 10x with vLLM quantization.`;
-  }
-
-  if (
-    query.includes("project") ||
-    query.includes("projects") ||
-    query.includes("built") ||
-    query.includes("portfolio") ||
-    query.includes("past work")
-  ) {
-    return `1. Roy at ROIAI One: AI retailer chargeback digital employee that reviews deductions and builds dispute packets with human-in-the-loop review.
+3. Production LLM Scale: Shipped Python SDKs and APIs to 100K+ users (1M+ queries/month) and cut inference costs 10x with vLLM quantization.`,
+  "tell me about your ai projects": `1. Roy at ROIAI One: AI retailer chargeback digital employee that reviews deductions and builds dispute packets with human-in-the-loop review.
 2. RL Environments & Multi-Agent Sandboxes: Research infrastructure for long-horizon learning, simulation, and benchmarking frontier models.
 3. Atimus & ApplyLoom: Local-first voice intelligence with sub-500ms speech-to-speech latency and AI workflow products.
-4. GraphRAG, MobileQA & RAG Voice AI: Multi-agent knowledge graph extraction, vision-grounded mobile QA, and real-time voice agents.`;
-  }
+4. GraphRAG, MobileQA & RAG Voice AI: Multi-agent knowledge graph extraction, vision-grounded mobile QA, and real-time voice agents.`,
+  "are you open to work?": `Suman is open to Founding Member of Technical Staff and Senior AI Software Engineer roles at AI-Native startups and fast-growing teams in the San Francisco Bay Area (San Francisco, CA) or remote. Feel free to reach out directly at madipeddisuman@gmail.com or via LinkedIn!`,
+};
 
-  if (query.includes("contact") || query.includes("email") || query.includes("reach") || query.includes("phone")) {
-    return `You can reach Suman Madipeddi directly via email at madipeddisuman@gmail.com, phone at +1 (602) 565-9192, or connect on LinkedIn at linkedin.com/in/suman-madipeddi.`;
+const getSmartFallbackResponse = (userQuery: string): string => {
+  const query = userQuery.toLowerCase().trim();
+  if (SUGGESTION_DEFAULT_ANSWERS[query]) {
+    return SUGGESTION_DEFAULT_ANSWERS[query];
   }
-
-  return `Suman is a Founding Member of Technical Staff at ROIAI One building Digital employees and self-improving AI agents that work, learn, and scale towards AGI. You can reach out at madipeddisuman@gmail.com or linkedin.com/in/suman-madipeddi.`;
+  return `You can reach Suman directly at madipeddisuman@gmail.com or connect on LinkedIn at linkedin.com/in/suman-madipeddi.`;
 };
 
     try {
       const endpoint = (import.meta.env.VITE_CHAT_API_URL as string | undefined) || "/api/chat";
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 22000);
       try {
         const response = await fetch(endpoint, {
           method: "POST",
