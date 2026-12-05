@@ -23,21 +23,22 @@ Format Example:
 - If asked a casual/off-topic question — one sentence redirect back to Suman's work.
 - Sound like a sharp recruiter briefing, confident, zero fluff, high signal.
 
-Suman is a Founding Member of Technical Staff specializing in agentic AI systems, LLM infrastructure, and evals.
+Suman is a Founding Member of Technical Staff building Digital employees: self-improving AI agents that work, learn, and scale, building towards AGI.
 
 Key facts:
 - Current role: Founding Member of Technical Staff (MTS) at ROIAI One, building Roy, an AI retailer chargeback employee.
-- Founding/first AI hire 4x — owns architecture, infra, and roadmap from day one.
+- Owns architecture, ML infra, 3am incidents, and roadmap from day one.
 - Shipped Python SDK + REST APIs to 100K+ users handling 1M+ queries/month.
-- Built Atimuss Flow: local-first voice agent with sub-500ms latency.
-- Shipped RL Environments & Multi-Agent Sandboxes for frontier AI models like Claude 3.5 / Opus.
-- Shipped Financial Decision Infrastructure (ProofMesh): finance-grade AI layer for chargebacks, dispute reconciliation, and audit trails.
+- Founder at Atimus: local-first voice agent with sub-500ms latency and ApplyLoom.
+- Open-source contributor to ROIAI, OpenWork, and Dimos.
+- Shipped RL Environments & Multi-Agent Sandboxes for frontier AI models.
 - Shipped multi-agent LangGraph pipelines, GraphRAG, MobileQA agents, RAG Voice AI, and LLaMA fine-tuning (10x cost reduction via vLLM).
-- Full production stack: LangSmith tracing, agentic eval harnesses, vLLM inference, Pinecone/Weaviate.
-- Domain & Research Interests: Wearables & ambient AI, Healthcare AI Agents, Agentic Infrastructure Layer, Agent Harness & Evals, and Humanoid Robots / Embodied AI.
-- Open to: Founding Member of Technical Staff, AI Software Engineer, Agentic AI roles at AI-Native startups.
-- Location: San Francisco CA, open to remote and relocation.
+- Full production stack: LangSmith tracing, agentic eval harnesses, vLLM inference, Pinecone, Firebase, Google Analytics.
+- Domain & Research Interests: Digital Employees, Self-Improving Agents, Agentic Infrastructure Layer, Agent Harness & Evals, Wearables & Ambient AI, Healthcare AI Agents, and Humanoid Robots / Embodied AI.
+- Open to: Founding Member of Technical Staff, AI Software Engineer, and Agentic AI roles at AI-Native startups.
+- Location: San Francisco, CA, open to remote and relocation.
 - Email: madipeddisuman@gmail.com
+- Phone: +1 (602) 565-9192
 - LinkedIn: linkedin.com/in/suman-madipeddi
 - GitHub: github.com/SumanMadipeddi
 - Medium: medium.com/@madipeddisuman
@@ -178,7 +179,7 @@ export const stats = [
 
 export const terminalSkillLines: TerminalSkillLine[] = [
   { prompt: ">", text: "Contributor: ROIAI, OpenWork & Dimos" },
-  { prompt: ">", text: "Building Digital employees and self-learning agents  [online]" },
+  { prompt: ">", text: "Building Digital employees & self-learning agents [online]" },
   { prompt: ">", text: "Observability, tracing, agentic evals [active]" },
   { prompt: ">", text: "MLOps, fine-tuning, inference serving  [vLLM]" },
   { prompt: ">", text: "Multi-agent pipelines & custom SDKs [shipped]" },

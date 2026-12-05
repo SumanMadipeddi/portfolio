@@ -998,9 +998,9 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     query.includes("skills") ||
     query.includes("background")
   ) {
-    return `1. Founding Member of Technical Staff: Owns architecture, ML infra, and product roadmap from day one.
-2. Agentic Systems & Multi-Agent Orchestration: LangGraph, GraphRAG, and autonomous decision pipelines.
-3. Production LLM Scale: Shipped to 100K+ users, 1M+ queries/month, 10x cost reduction via vLLM quantization, full LangSmith observability.`;
+    return `1. Digital Employees & Self-Improving Agents: Building autonomous AI agents that work, learn, and scale towards AGI, including Roy at ROIAI One.
+2. Multi-Agent Orchestration & Evals: LangGraph pipelines, GraphRAG, RL environments, LangSmith observability, and agentic eval harnesses.
+3. Production LLM Scale: Shipped Python SDKs and APIs to 100K+ users (1M+ queries/month) and cut inference costs 10x with vLLM quantization.`;
   }
 
   if (
@@ -1010,17 +1010,17 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     query.includes("portfolio") ||
     query.includes("past work")
   ) {
-    return `1. RL Environments & Multi-Agent Sandboxes: Research infrastructure for long-horizon learning and strategy evaluation of frontier LLMs.
-2. Financial Decision Infrastructure: Finance-grade AI for chargeback disputes, reconciliation, and audit trails.
-3. Atimuss Flow: Local-first voice agent with sub-500ms latency and EQ/IQ personal assistant intelligence.
-4. GraphRAG & MobileQA Agents: Multi-agent knowledge graph extraction and vision-grounded mobile QA automation.`;
+    return `1. Roy at ROIAI One: AI retailer chargeback digital employee that reviews deductions and builds dispute packets with human-in-the-loop review.
+2. RL Environments & Multi-Agent Sandboxes: Research infrastructure for long-horizon learning, simulation, and benchmarking frontier models.
+3. Atimus & ApplyLoom: Local-first voice intelligence with sub-500ms speech-to-speech latency and AI workflow products.
+4. GraphRAG, MobileQA & RAG Voice AI: Multi-agent knowledge graph extraction, vision-grounded mobile QA, and real-time voice agents.`;
   }
 
   if (query.includes("contact") || query.includes("email") || query.includes("reach") || query.includes("phone")) {
     return `You can reach Suman Madipeddi directly via email at madipeddisuman@gmail.com, phone at +1 (602) 565-9192, or connect on LinkedIn at linkedin.com/in/suman-madipeddi.`;
   }
 
-  return `Suman is a Founding Member of Technical Staff specializing in agentic AI systems, LLM infrastructure, and production ML. You can reach out directly at madipeddisuman@gmail.com or connect on LinkedIn at linkedin.com/in/suman-madipeddi.`;
+  return `Suman is a Founding Member of Technical Staff at ROIAI One building Digital employees and self-improving AI agents that work, learn, and scale towards AGI. You can reach out at madipeddisuman@gmail.com or linkedin.com/in/suman-madipeddi.`;
 };
 
     try {
