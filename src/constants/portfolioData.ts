@@ -77,10 +77,9 @@ export const experiences = [
   {
     period: "",
     title: "Founder",
-    company: "Atimuss",
+    company: "Atimus",
     link: "https://atimuss.com/",
-    desc: `Architected an on-device intelligence orchestration system with local wake-word detection, ASR/TTS routing, and context-aware task execution, achieving sub-500ms speech to speech latency through optimized WebRTC, Whisper, and streaming audio pipelines.
-Developed the voice interaction layer around raw Intelligence and Emotional Intelligence, IQ for context, executing tasks, and reasoning across apps; EQ for natural, low-friction interaction that feels personal, proactive and context-aware.`,
+    desc: "Personal agent built around IQ and EQ. IQ handles context, tasks, and reasoning across apps. EQ makes interaction natural, proactive, and personal.",
   },
 ];
 
