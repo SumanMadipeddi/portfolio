@@ -25,10 +25,13 @@ const OUTPUT_STYLE_PROMPT =
   "Formatting rules: keep answers complete (never cut mid-sentence). When user asks for N points/strengths/steps, return exactly N numbered lines (1., 2., 3...) with one point per line. Avoid markdown bold unless explicitly requested.";
 
 const NVIDIA_API_BASE = process.env.NVIDIA_API_BASE || "https://integrate.api.nvidia.com/v1";
-const NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "meta/llama-3.1-70b-instruct";
-const NVIDIA_MULTIMODAL_MODEL = process.env.NVIDIA_MULTIMODAL_MODEL || "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
+const NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "nvidia/nemotron-3.5-super-vl-120b-a12b";
+const NVIDIA_LLM_MODEL_FALLBACK = process.env.NVIDIA_LLM_MODEL_FALLBACK || "nvidia/nemotron-3.5-bolt-e4b";
+const DEEPGRAM_STT_MODEL = process.env.DEEPGRAM_STT_MODEL || "nova-2";
+const DEEPGRAM_TTS_MODEL = process.env.DEEPGRAM_TTS_MODEL || "aura-orion-en";
 
 const PROVIDER_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 10000);
+const TTS_TIMEOUT_MS = Number(process.env.LLM_TTS_TIMEOUT_MS ?? 10000);
 const DATA_FILE = path.join(process.cwd(), "data", "ai-data.txt");
 
 const setCors = (res: VercelResponse) => {
@@ -54,6 +57,119 @@ const loadDataContext = () => {
   }
 };
 
+const transcribeWithDeepgram = async (apiKey: string, audioBase64: string, mimeType: string): Promise<string> => {
+  const controller = new AbortController();
+  const timeoutId = PROVIDER_TIMEOUT_MS > 0 ? setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS) : null;
+  try {
+    const audioBuffer = Buffer.from(audioBase64, "base64");
+    const response = await fetch(
+      `https://api.deepgram.com/v1/listen?model=${encodeURIComponent(DEEPGRAM_STT_MODEL)}&smart_format=true`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Token ${apiKey}`,
+          "Content-Type": mimeType || "audio/wav",
+        },
+        signal: controller.signal,
+        body: audioBuffer,
+      },
+    );
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Deepgram STT error ${response.status}: ${errText.slice(0, 200)}`);
+    }
+    const data = await response.json();
+    return String(data?.results?.channels?.[0]?.alternatives?.[0]?.transcript || "").trim();
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+};
+
+const synthesizeWithDeepgram = async (apiKey: string, text: string): Promise<{ audioBase64: string; audioMimeType: string }> => {
+  const cleanText = text.replace(/[*#_`~]/g, "").trim();
+  if (!cleanText) return { audioBase64: "", audioMimeType: "audio/mpeg" };
+
+  const controller = new AbortController();
+  const timeoutId = TTS_TIMEOUT_MS > 0 ? setTimeout(() => controller.abort(), TTS_TIMEOUT_MS) : null;
+  try {
+    const response = await fetch(
+      `https://api.deepgram.com/v1/speak?model=${encodeURIComponent(DEEPGRAM_TTS_MODEL)}&encoding=mp3`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Token ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({ text: cleanText }),
+      },
+    );
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Deepgram TTS error ${response.status}: ${errText.slice(0, 200)}`);
+    }
+    const arrayBuffer = await response.arrayBuffer();
+    return {
+      audioBase64: Buffer.from(arrayBuffer).toString("base64"),
+      audioMimeType: "audio/mpeg",
+    };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+};
+
+const callNvidiaChatWithFallback = async (params: {
+  apiKey: string;
+  systemPrompt: string;
+  history: ChatMessage[];
+  message: string;
+}) => {
+  const { apiKey, systemPrompt, history, message } = params;
+  const modelChain = [NVIDIA_LLM_MODEL, NVIDIA_LLM_MODEL_FALLBACK]
+    .map((m) => m.trim())
+    .filter((m, i, arr) => m && arr.indexOf(m) === i);
+
+  let lastErr: any = null;
+  for (const model of modelChain) {
+    const controller = new AbortController();
+    const timeoutId = PROVIDER_TIMEOUT_MS > 0 ? setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS) : null;
+    try {
+      const response = await fetch(`${NVIDIA_API_BASE}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            ...history,
+            { role: "user", content: message },
+          ],
+          max_tokens: 700,
+          temperature: 0.25,
+        }),
+      });
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`NVIDIA LLM error ${response.status}: ${errText.slice(0, 240)}`);
+      }
+      const data = await response.json();
+      const reply = String(data?.choices?.[0]?.message?.content || "").trim();
+      if (!reply) throw new Error("NVIDIA LLM returned an empty response.");
+      return { reply, model, fallbackUsed: model !== modelChain[0] };
+    } catch (err: any) {
+      lastErr = err?.name === "AbortError" ? new Error(`NVIDIA LLM timed out after ${PROVIDER_TIMEOUT_MS}ms`) : err;
+      console.warn(`[voice] model ${model} failed: ${lastErr?.message || lastErr}`);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  }
+  throw lastErr || new Error("No LLM model available.");
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(res);
 
@@ -69,11 +185,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const audioBase64 = String(req.body?.audioBase64 || "").trim();
-    const mimeType = String(req.body?.mimeType || "audio/webm").trim();
+    const mimeType = String(req.body?.mimeType || "audio/wav").trim();
     const history = normalizeHistory(req.body?.history);
     const requestPrompt = String(req.body?.systemPrompt || DEFAULT_SYSTEM_PROMPT).trim();
 
     const nvidiaKey = process.env.NVIDIA_API_KEY || "";
+    const deepgramKey = process.env.DEEPGRAM_API_KEY || "";
     if (!nvidiaKey) {
       res.status(500).json({ error: "NVIDIA_API_KEY is not configured." });
       return;
@@ -83,149 +200,55 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .filter(Boolean)
       .join("\n\n");
 
-    let reply = "";
     let userQuery = "";
+    let historySlice = history;
 
-    // 1. DUAL-PATH: Check if client already transcribed the audio using web speech API
     const lastMessage = history[history.length - 1];
     if (lastMessage && lastMessage.role === "user" && lastMessage.content) {
       userQuery = lastMessage.content;
-      const historySlice = history.slice(0, -1);
-
-      // Call standard Text LLM
-      const controller = new AbortController();
-      const timeoutId = PROVIDER_TIMEOUT_MS > 0 ? setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS) : null;
-      let response: Response;
-      try {
-        const messages = [
-          { role: "system", content: mergedPrompt },
-          ...historySlice,
-          { role: "user", content: userQuery },
-        ];
-        response = await fetch(`${NVIDIA_API_BASE}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${nvidiaKey}`,
-            "Content-Type": "application/json",
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            model: NVIDIA_LLM_MODEL,
-            messages,
-            max_tokens: 700,
-            temperature: 0.25,
-          }),
-        });
-      } catch (err: any) {
-        if (err?.name === "AbortError") {
-          throw new Error(`NVIDIA LLM timed out after ${PROVIDER_TIMEOUT_MS}ms`);
-        }
-        throw err;
-      } finally {
-        if (timeoutId) clearTimeout(timeoutId);
-      }
-
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`NVIDIA LLM error ${response.status}: ${errText.slice(0, 240)}`);
-      }
-
-      const data = await response.json();
-      reply = String(data?.choices?.[0]?.message?.content || "").trim();
-    } else {
-      // 2. FALLBACK PATH: Send audio to the multimodal model
-      if (!audioBase64) {
-        res.status(400).json({ error: "audioBase64 or client transcript is required." });
-        return;
-      }
-
-      const mergedPromptForJson = [
-        DEFAULT_SYSTEM_PROMPT,
-        OUTPUT_STYLE_PROMPT,
-        requestPrompt,
-        loadDataContext(),
-        "You are a multimodal transcription and assistant system. You must output a JSON object containing two fields:\n1. 'transcription': The exact text of the user's voice in the audio.\n2. 'reply': Your assistant response to the user's request."
-      ]
-        .filter(Boolean)
-        .join("\n\n");
-
-      userQuery = "(Audio Input)";
-      const controller = new AbortController();
-      const timeoutId = PROVIDER_TIMEOUT_MS > 0 ? setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS) : null;
-      let response: Response;
-      try {
-        const messages = [
-          { role: "system", content: mergedPromptForJson },
-          ...history,
-          {
-            role: "user",
-            content: [
-              { type: "text", text: "Transcribe the audio and reply to the user's request in the requested JSON format." },
-              {
-                type: "audio_url",
-                audio_url: {
-                  url: `data:${mimeType};base64,${audioBase64}`
-                }
-              }
-            ]
-          }
-        ];
-
-        response = await fetch(`${NVIDIA_API_BASE}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${nvidiaKey}`,
-            "Content-Type": "application/json",
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            model: NVIDIA_MULTIMODAL_MODEL,
-            response_format: { type: "json_object" },
-            messages,
-            max_tokens: 700,
-            temperature: 0.25,
-          }),
-        });
-      } catch (err: any) {
-        if (err?.name === "AbortError") {
-          throw new Error(`NVIDIA LLM timed out after ${PROVIDER_TIMEOUT_MS}ms`);
-        }
-        throw err;
-      } finally {
-        if (timeoutId) clearTimeout(timeoutId);
-      }
-
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`NVIDIA Multimodal error ${response.status}: ${errText.slice(0, 240)}`);
-      }
-
-      const data = await response.json();
-      const content = String(data?.choices?.[0]?.message?.content || "").trim();
-      try {
-        const parsed = JSON.parse(content);
-        reply = String(parsed?.reply || "").trim();
-        userQuery = String(parsed?.transcription || "(Audio Input)").trim();
-      } catch {
-        reply = content;
-        userQuery = "(Audio Input)";
-      }
+      historySlice = history.slice(0, -1);
+    } else if (audioBase64 && deepgramKey) {
+      userQuery = await transcribeWithDeepgram(deepgramKey, audioBase64, mimeType);
     }
 
-    if (!reply) {
-      throw new Error("NVIDIA LLM returned an empty response.");
+    if (!userQuery) {
+      res.status(400).json({ error: "Could not transcribe audio. Ensure DEEPGRAM_API_KEY is set or speak clearly." });
+      return;
+    }
+
+    const llmResult = await callNvidiaChatWithFallback({
+      apiKey: nvidiaKey,
+      systemPrompt: mergedPrompt,
+      history: historySlice,
+      message: userQuery,
+    });
+
+    let responseAudioBase64 = "";
+    let responseAudioMimeType = "audio/mpeg";
+    let ttsError: string | null = null;
+
+    if (deepgramKey) {
+      try {
+        const tts = await synthesizeWithDeepgram(deepgramKey, llmResult.reply);
+        responseAudioBase64 = tts.audioBase64;
+        responseAudioMimeType = tts.audioMimeType;
+      } catch (err: any) {
+        ttsError = err?.message || "Deepgram TTS failed";
+        console.warn(`[voice] ${ttsError}`);
+      }
     }
 
     res.status(200).json({
-      reply,
+      reply: llmResult.reply,
       userQuery,
       provider: "nvidia",
-      model: NVIDIA_LLM_MODEL,
-      audioBase64: "", // client-side TTS fallback will handle playback
-      audioMimeType: "audio/wav",
-      ttsError: null,
+      model: llmResult.model,
+      fallbackUsed: llmResult.fallbackUsed,
+      audioBase64: responseAudioBase64,
+      audioMimeType: responseAudioMimeType,
+      ttsError,
     });
   } catch (error: any) {
-    res.status(500).json({ error: error?.message || "Voice request failed." });
+    res.status(500).json({ error: error?.message || "Failed to process voice request." });
   }
 }

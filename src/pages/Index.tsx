@@ -1309,53 +1309,9 @@ const getSmartFallbackResponse = (userQuery: string): string => {
           }
         }
       } else {
-        if (typeof window !== "undefined" && window.speechSynthesis) {
-          const cleanText = reply.replace(/[*#_`~]/g, "").trim();
-          const utterance = new SpeechSynthesisUtterance(cleanText);
-          utterance.lang = "en-US";
-          const voices = window.speechSynthesis.getVoices();
-          const preferredVoice = voices.find(
-            (v) =>
-              v.lang.startsWith("en") &&
-              (v.name.includes("Google") || v.name.includes("Natural") || v.name.includes("Premium") || v.name.includes("Microsoft"))
-          ) || voices.find((v) => v.lang.startsWith("en"));
-          if (preferredVoice) {
-            utterance.voice = preferredVoice;
-          }
-          await new Promise<void>((resolve) => {
-            utterance.onstart = () => {
-              isAiSpeakingRef.current = true;
-              setIsAiSpeaking(true);
-            };
-            utterance.onend = () => {
-              isAiSpeakingRef.current = false;
-              setIsAiSpeaking(false);
-              resolve();
-            };
-            utterance.onerror = () => {
-              isAiSpeakingRef.current = false;
-              setIsAiSpeaking(false);
-              resolve();
-            };
-            if (window.speechSynthesis.paused) {
-              try {
-                window.speechSynthesis.resume();
-              } catch {
-                // noop
-              }
-            }
-            window.speechSynthesis.cancel();
-            window.speechSynthesis.speak(utterance);
-          });
-        } else {
-          setVoiceToast(ttsError ? `TTS failed: ${ttsError}` : "No AI audio returned for this model");
-          window.setTimeout(() => setVoiceToast(""), 1800);
-          if (ttsError) {
-            setChatMessages((prev) => [
-              ...prev,
-              { role: "assistant", content: `TTS failed: ${ttsError}` },
-            ]);
-          }
+        // Server TTS unavailable — keep text-only reply cleanly without glitchy browser speechSynthesis
+        if (ttsError) {
+          console.warn("[voice] TTS unavailable:", ttsError);
         }
       }
     } catch (error) {
