@@ -7,14 +7,13 @@ export function getCalendarFetchWindow() {
   return { timeMin, timeMax };
 }
 
-export function getFilterRangeStart(dateRange: "7d" | "30d" | "90d" | "6m" | "all"): Date {
+export function getFilterRangeStart(dateRange: "7d" | "30d" | "90d" | "all"): Date {
   if (dateRange === "all") return new Date(INTERVIEW_TIMELINE_START);
 
   const start = new Date();
   if (dateRange === "7d") start.setDate(start.getDate() - 7);
   else if (dateRange === "30d") start.setDate(start.getDate() - 30);
-  else if (dateRange === "90d") start.setDate(start.getDate() - 90);
-  else start.setMonth(start.getMonth() - 6);
+  else start.setDate(start.getDate() - 90);
 
   return start.getTime() < INTERVIEW_TIMELINE_START.getTime()
     ? new Date(INTERVIEW_TIMELINE_START)

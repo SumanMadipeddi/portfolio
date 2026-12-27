@@ -1,4 +1,5 @@
 import { InterviewEvent, Company } from "@/types/interview";
+import { applyOverrides, getCachedOverrides } from "@/lib/interview-overrides";
 
 const STORAGE_KEY = "interview_intelligence_events_live_v4";
 
@@ -7,11 +8,14 @@ export function getInterviewEvents(): InterviewEvent[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return parsed.map((e: InterviewEvent) => ({
-        ...e,
-        start: new Date(e.start),
-        end: new Date(e.end),
-      }));
+      return applyOverrides(
+        parsed.map((e: InterviewEvent) => ({
+          ...e,
+          start: new Date(e.start),
+          end: new Date(e.end),
+        })),
+        getCachedOverrides()
+      );
     }
   } catch (err) {
     console.error("Failed to read stored interviews:", err);
@@ -26,18 +30,6 @@ export function saveInterviewEvents(events: InterviewEvent[]): void {
   } catch (err) {
     console.error("Failed to save interviews:", err);
   }
-}
-
-export function updateInterviewEvent(updated: InterviewEvent): InterviewEvent[] {
-  const current = getInterviewEvents();
-  const index = current.findIndex((e) => e.id === updated.id);
-  if (index !== -1) {
-    current[index] = updated;
-  } else {
-    current.push(updated);
-  }
-  saveInterviewEvents(current);
-  return current;
 }
 
 export function clearInterviewEvents(): void {

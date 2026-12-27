@@ -35,10 +35,13 @@ export interface InterviewEvent {
   role: string;
   roleId: string;
   roleCategory: string; // e.g. "AI Engineer", "Backend / Infrastructure", "Applied Scientist"
+  roleDetected?: boolean;
 
   interviewType: InterviewType;
   stage: number; // e.g. 1, 2, 3, 4
   totalStages: number; // e.g. 4
+  roundHint?: number | null;
+  isFinalRound?: boolean;
 
   interviewers: InterviewerInfo[];
   interviewerNames: string[];
@@ -53,6 +56,7 @@ export interface InterviewEvent {
 
   status: InterviewStatus;
   outcome: InterviewOutcome;
+  outcomeAt?: string | null;
 
   confidenceScore?: number; // 0.0 to 1.0
   notes?: string;
@@ -91,28 +95,13 @@ export interface Company {
 }
 
 export interface FilterOptions {
-  dateRange: "7d" | "30d" | "90d" | "6m" | "all";
+  dateRange: "7d" | "30d" | "90d" | "all";
   companyId: string;
   roleId: string;
   category: string;
   stage: string;
   status: "all" | "active" | "completed";
   searchQuery?: string;
-}
-
-export interface RoleCategoryAnalytics {
-  category: string;
-  company?: string;
-  applicationsCount: number;
-  recruiterCount: number;
-  technicalCount: number;
-  finalCount: number;
-  offerCount: number;
-  appToScreenRate: number;
-  screenToTechRate: number;
-  techToFinalRate: number;
-  finalToOfferRate: number;
-  lastInterviewAt: number;
 }
 
 export interface OverallMetrics {

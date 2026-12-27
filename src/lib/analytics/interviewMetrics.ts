@@ -47,21 +47,22 @@ export function computeOverallMetrics(events: InterviewEvent[]): OverallMetrics 
   const companies = getCompaniesFromEvents(events);
   const now = new Date();
 
-  const oneWeekAgo = new Date();
-  oneWeekAgo.setDate(now.getDate() - 7);
-
   const oneMonthAgo = new Date();
   oneMonthAgo.setDate(now.getDate() - 30);
 
   const activeCompaniesCount = new Set(events.map((e) => e.companyId)).size;
   const activeRolesCount = new Set(events.map((e) => e.roleId)).size;
 
-  const interviewsThisWeek = events.filter((e) => new Date(e.start) >= oneWeekAgo).length;
+  const oneWeekAhead = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const interviewsThisWeek = events.filter((e) => {
+    const start = new Date(e.start);
+    return start >= now && start <= oneWeekAhead;
+  }).length;
   const interviewsThisMonth = events.filter((e) => new Date(e.start) >= oneMonthAgo).length;
 
-  const finalOrOnsiteCount = events.filter(
-    (e) => e.interviewType === "final" || e.interviewType === "onsite"
-  ).length;
+  const finalOrOnsiteCount = new Set(
+    events.filter((e) => e.interviewType === "final" || e.interviewType === "onsite").map((e) => e.roleId)
+  ).size;
 
   const offersCount = events.filter((e) => e.outcome === "offer").length;
 

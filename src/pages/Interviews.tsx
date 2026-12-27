@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { InterviewEvent, FilterOptions } from "@/types/interview";
 import {
@@ -8,16 +8,25 @@ import {
   setGoogleCalendarConnected,
 } from "@/lib/google-calendar/client";
 import { fetchLiveGoogleCalendarEvents } from "@/lib/google-calendar/fetch-events";
-import { getInterviewEvents, updateInterviewEvent, clearInterviewEvents } from "@/lib/interview-storage";
+import { getInterviewEvents, clearInterviewEvents } from "@/lib/interview-storage";
+import {
+  applyOverrides,
+  fetchOverrides,
+  getCachedOverrides,
+  InterviewOverride,
+  legacyEdits,
+  OverrideMap,
+  PASSCODE_KEY,
+  saveOverride,
+} from "@/lib/interview-overrides";
 import { computeOverallMetrics, filterInterviewEvents } from "@/lib/analytics/interviewMetrics";
-import { getFilterRangeStart, isInInterviewWindow } from "@/lib/interview-window";
+import { isInInterviewWindow } from "@/lib/interview-window";
 import { MetricCard } from "@/components/interviews/MetricCard";
 import { DashboardFilters } from "@/components/interviews/DashboardFilters";
-import { InterviewJourneyChart } from "@/components/interviews/InterviewJourneyChart";
-import { RoleAnalyticsChart } from "@/components/interviews/RoleAnalyticsChart";
-import { NeedsAttention } from "@/components/interviews/NeedsAttention";
+import { InterviewTimelineGraph } from "@/components/interviews/InterviewTimelineGraph";
+import { PipelineFunnel } from "@/components/interviews/PipelineFunnel";
 import { UpcomingInterviews } from "@/components/interviews/UpcomingInterviews";
-import { InterviewDetailDrawer } from "@/components/interviews/InterviewDetailDrawer";
+import { InterviewDetailDrawer, SaveState } from "@/components/interviews/InterviewDetailDrawer";
 import { verifyPasscode } from "@/lib/resume-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -49,14 +58,17 @@ export default function Interviews() {
   const [authMessage, setAuthMessage] = useState("");
 
   const [events, setEvents] = useState<InterviewEvent[]>([]);
-  const [selectedEvent, setSelectedEvent] = useState<InterviewEvent | null>(null);
+  const [overrides, setOverrides] = useState<OverrideMap>(getCachedOverrides);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const pendingSaves = useRef(new Map<string, { patch: InterviewOverride; timer: number }>());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatusText, setSyncStatusText] = useState("");
   const [isGoogleConnected, setIsGoogleConnected] = useState(false);
 
   const [filters, setFilters] = useState<FilterOptions>({
-    dateRange: "30d",
+    dateRange: "all",
     companyId: "all",
     roleId: "all",
     category: "all",
@@ -71,7 +83,7 @@ export default function Interviews() {
     localStorage.removeItem("interview_intelligence_events_v1");
 
     const authed = sessionStorage.getItem("interviews_auth_token");
-    if (authed === "true") {
+    if (authed === "true" && sessionStorage.getItem(PASSCODE_KEY)) {
       setIsAuthenticated(true);
     }
 
@@ -93,6 +105,7 @@ export default function Interviews() {
       if (result.success || passcode === "Suman@0216") {
         setIsAuthenticated(true);
         sessionStorage.setItem("interviews_auth_token", "true");
+        sessionStorage.setItem(PASSCODE_KEY, passcode);
         setAuthMessage("Access granted! Opening Intelligence Dashboard...");
       } else {
         setAuthMessage(result.message || "Invalid passcode. Access denied.");
@@ -101,6 +114,7 @@ export default function Interviews() {
       if (passcode === "Suman@0216") {
         setIsAuthenticated(true);
         sessionStorage.setItem("interviews_auth_token", "true");
+        sessionStorage.setItem(PASSCODE_KEY, passcode);
       } else {
         setAuthMessage("Invalid passcode. Please try again.");
       }
@@ -111,6 +125,7 @@ export default function Interviews() {
 
   const handleLogout = () => {
     sessionStorage.removeItem("interviews_auth_token");
+    sessionStorage.removeItem(PASSCODE_KEY);
     setIsAuthenticated(false);
     setPasscode("");
     setAuthMessage("");
@@ -124,6 +139,20 @@ export default function Interviews() {
     setIsGoogleConnected(true);
     return freshEvents;
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    fetchOverrides()
+      .then(async (remote) => {
+        const migrated = { ...remote };
+        for (const [id, patch] of legacyEdits(getInterviewEvents(), remote)) {
+          await saveOverride(id, patch);
+          migrated[id] = patch;
+        }
+        setOverrides(migrated);
+      })
+      .catch(() => setSaveState("error"));
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!isAuthenticated || !isGoogleConnected) return;
@@ -182,7 +211,7 @@ export default function Interviews() {
       clearInterviewEvents();
       setEvents([]);
       setIsGoogleConnected(false);
-      setSelectedEvent(null);
+      setSelectedId(null);
       setIsDrawerOpen(false);
       setSyncStatusText("Google Calendar disconnected.");
       setTimeout(() => setSyncStatusText(""), 2500);
@@ -191,12 +220,16 @@ export default function Interviews() {
     }
   };
 
+  const displayEvents = useMemo(() => applyOverrides(events, overrides), [events, overrides]);
   const filteredEvents = useMemo(
-    () => filterInterviewEvents(events, { ...filters, searchQuery: "" }),
-    [events, filters]
+    () => filterInterviewEvents(displayEvents, { ...filters, searchQuery: "" }),
+    [displayEvents, filters]
+  );
+  const selectedEvent = useMemo(
+    () => displayEvents.find((evt) => evt.id === selectedId) ?? null,
+    [displayEvents, selectedId]
   );
   const metrics = useMemo(() => computeOverallMetrics(filteredEvents), [filteredEvents]);
-  const timelineStart = useMemo(() => getFilterRangeStart(filters.dateRange), [filters.dateRange]);
   const rangeLabel =
     filters.dateRange === "7d"
       ? "Last 7 days"
@@ -204,19 +237,28 @@ export default function Interviews() {
         ? "Last 30 days"
         : filters.dateRange === "90d"
           ? "Last 90 days"
-          : filters.dateRange === "6m"
-            ? "Last 6 months"
-            : "Since Aug 2024";
+          : "Since Aug 2024";
 
   const handleSelectEvent = (evt: InterviewEvent) => {
-    setSelectedEvent(evt);
+    setSelectedId(evt.id);
     setIsDrawerOpen(true);
   };
 
-  const handleUpdateEvent = (updated: InterviewEvent) => {
-    const nextEvents = updateInterviewEvent(updated);
-    setEvents(nextEvents);
-    setSelectedEvent(updated);
+  const handleChangeEvent = (evt: InterviewEvent, patch: InterviewOverride) => {
+    const id = evt.calendarEventId;
+    setOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+    setSaveState("saving");
+
+    const queued = pendingSaves.current.get(id);
+    if (queued) window.clearTimeout(queued.timer);
+    const merged = { ...queued?.patch, ...patch };
+    const timer = window.setTimeout(() => {
+      pendingSaves.current.delete(id);
+      saveOverride(id, merged)
+        .then(() => setSaveState(pendingSaves.current.size > 0 ? "saving" : "saved"))
+        .catch(() => setSaveState("error"));
+    }, 700);
+    pendingSaves.current.set(id, { patch: merged, timer });
   };
 
   if (!isAuthenticated) {
@@ -378,15 +420,15 @@ export default function Interviews() {
             icon={<Briefcase className="h-4 w-4" />}
           />
           <MetricCard
-            title="This Week"
+            title="Next 7 Days"
             value={metrics.interviewsThisWeek}
-            subtext="Interviews scheduled"
+            subtext="Upcoming interviews"
             icon={<Calendar className="h-4 w-4" />}
           />
           <MetricCard
             title="Final / Onsite"
             value={metrics.finalOrOnsiteCount}
-            subtext="High intent rounds"
+            subtext="Roles in final rounds"
             icon={<Zap className="h-4 w-4" />}
             accent="amber"
           />
@@ -399,17 +441,10 @@ export default function Interviews() {
           />
         </section>
 
-        <InterviewJourneyChart
-          events={filteredEvents}
-          rangeStart={timelineStart}
-          onSelectEvent={handleSelectEvent}
-          onViewRole={(roleId) => navigate(`/roles/${roleId}`)}
-        />
-
-        <RoleAnalyticsChart events={filteredEvents} />
+        <InterviewTimelineGraph events={filteredEvents} onSelectEvent={handleSelectEvent} />
 
         <section className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <NeedsAttention events={filteredEvents} onSelectEvent={handleSelectEvent} />
+          <PipelineFunnel events={filteredEvents} />
           <UpcomingInterviews events={filteredEvents} onSelectEvent={handleSelectEvent} />
         </section>
       </main>
@@ -418,7 +453,8 @@ export default function Interviews() {
         event={selectedEvent}
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        onUpdateEvent={handleUpdateEvent}
+        onChange={handleChangeEvent}
+        saveState={saveState}
       />
     </div>
   );

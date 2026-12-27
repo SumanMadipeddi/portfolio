@@ -1,22 +1,8 @@
 import { normalizeGoogleCalendarEvent, RawGoogleCalendarEvent } from "./normalize-event";
 import { InterviewEvent } from "@/types/interview";
-import { saveInterviewEvents, getInterviewEvents } from "@/lib/interview-storage";
+import { saveInterviewEvents } from "@/lib/interview-storage";
 import { getCalendarFetchWindow, isInInterviewWindow } from "@/lib/interview-window";
 import { recalculateStagesForEvents } from "@/lib/analytics/pipelineMetrics";
-
-function mergeLocalEdits(fresh: InterviewEvent[], previous: InterviewEvent[]): InterviewEvent[] {
-  const previousMap = new Map(previous.map((event) => [event.calendarEventId, event]));
-  return fresh.map((event) => {
-    const prev = previousMap.get(event.calendarEventId);
-    if (!prev) return event;
-    return {
-      ...event,
-      notes: prev.notes || event.notes,
-      preparationScore: prev.preparationScore ?? event.preparationScore,
-      outcome: prev.outcome === "offer" || prev.outcome === "rejected" ? prev.outcome : event.outcome,
-    };
-  });
-}
 
 export async function fetchLiveGoogleCalendarEvents(accessToken: string): Promise<InterviewEvent[]> {
   const { timeMin, timeMax } = getCalendarFetchWindow();
@@ -58,7 +44,7 @@ export async function fetchLiveGoogleCalendarEvents(accessToken: string): Promis
     .map((item) => normalizeGoogleCalendarEvent(item))
     .filter((event): event is InterviewEvent => Boolean(event && isInInterviewWindow(event.start)));
 
-  const merged = recalculateStagesForEvents(mergeLocalEdits(fetchedEvents, getInterviewEvents()));
+  const merged = recalculateStagesForEvents(fetchedEvents);
   saveInterviewEvents(merged);
   return merged;
 }

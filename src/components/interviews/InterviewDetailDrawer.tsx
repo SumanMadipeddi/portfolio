@@ -1,45 +1,75 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { InterviewEvent, InterviewOutcome, InterviewType } from "@/types/interview";
+import { InterviewOverride } from "@/lib/interview-overrides";
 import { getInterviewDisplayLocation, stripCalendarHtml } from "@/lib/google-calendar/location";
-import {
-  X,
-  Calendar,
-  Clock,
-  Video,
-  User,
-  Building,
-  ExternalLink,
-  Save,
-  CheckCircle2,
-  FileText,
-  Tag,
-  ShieldCheck,
-  MapPin,
-} from "lucide-react";
+import { X, Calendar, Clock, Video, MapPin, Check, Loader2, CloudOff, ChevronDown } from "lucide-react";
+
+export type SaveState = "idle" | "saving" | "saved" | "error";
 
 interface InterviewDetailDrawerProps {
   event: InterviewEvent | null;
   isOpen: boolean;
   onClose: () => void;
-  onUpdateEvent: (updated: InterviewEvent) => void;
+  onChange: (event: InterviewEvent, patch: InterviewOverride) => void;
+  saveState: SaveState;
 }
 
-export function InterviewDetailDrawer({ event, isOpen, onClose, onUpdateEvent }: InterviewDetailDrawerProps) {
-  const [outcome, setOutcome] = useState<InterviewOutcome>(event?.outcome ?? "waiting");
-  const [interviewType, setInterviewType] = useState<InterviewType>(event?.interviewType ?? "recruiter");
-  const [notes, setNotes] = useState(event?.notes || "");
-  const [prepScore, setPrepScore] = useState(event?.preparationScore || 8);
-  const [isSaved, setIsSaved] = useState(false);
+const OUTCOMES: { value: InterviewOutcome; label: string; className?: string }[] = [
+  { value: "waiting", label: "Waiting" },
+  { value: "advanced", label: "Advanced" },
+  { value: "offer", label: "Offer", className: "is-offer" },
+  { value: "rejected", label: "Rejected", className: "is-rejected" },
+];
+
+const STAGES: { value: InterviewType; label: string }[] = [
+  { value: "recruiter", label: "Recruiter screen" },
+  { value: "hiring_manager", label: "Hiring manager" },
+  { value: "technical", label: "Technical" },
+  { value: "coding", label: "Coding" },
+  { value: "system_design", label: "System design" },
+  { value: "behavioral", label: "Behavioral" },
+  { value: "take_home", label: "Take-home" },
+  { value: "onsite", label: "Onsite" },
+  { value: "final", label: "Final round" },
+  { value: "other", label: "Other" },
+];
+
+const toDateInput = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+function SaveIndicator({ state }: { state: SaveState }) {
+  if (state === "saving")
+    return (
+      <span className="iv-save-state">
+        <Loader2 className="h-3 w-3 animate-spin" /> Saving
+      </span>
+    );
+  if (state === "saved")
+    return (
+      <span className="iv-save-state">
+        <Check className="h-3 w-3 text-[var(--green)]" /> Saved
+      </span>
+    );
+  if (state === "error")
+    return (
+      <span className="iv-save-state" style={{ color: "#ff453a" }} title="Saved on this device only. Log in again to sync.">
+        <CloudOff className="h-3 w-3" /> Not synced
+      </span>
+    );
+  return null;
+}
+
+export function InterviewDetailDrawer({ event, isOpen, onClose, onChange, saveState }: InterviewDetailDrawerProps) {
+  const [notes, setNotes] = useState("");
+  const [logoFailed, setLogoFailed] = useState(false);
+  const notesTimer = useRef<number>();
+  const eventId = event?.id;
 
   useEffect(() => {
-    if (event) {
-      setOutcome(event.outcome);
-      setInterviewType(event.interviewType);
-      setNotes(event.notes || "");
-      setPrepScore(event.preparationScore || 8);
-      setIsSaved(false);
-    }
-  }, [event]);
+    setNotes(event?.notes || "");
+    setLogoFailed(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -56,242 +86,191 @@ export function InterviewDetailDrawer({ event, isOpen, onClose, onUpdateEvent }:
 
   if (!isOpen || !event) return null;
 
-  const handleSave = () => {
-    const updated: InterviewEvent = {
-      ...event,
-      outcome,
-      interviewType,
-      notes,
-      preparationScore: prepScore,
-    };
-    onUpdateEvent(updated);
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2000);
+  const updateNotes = (value: string) => {
+    setNotes(value);
+    window.clearTimeout(notesTimer.current);
+    notesTimer.current = window.setTimeout(() => onChange(event, { notes: value }), 500);
   };
+
+  const isDecision = (value: InterviewOutcome) => value === "offer" || value === "rejected";
+  const setOutcome = (next: InterviewOutcome) =>
+    onChange(event, {
+      outcome: next,
+      outcomeAt: isDecision(next) ? (event.outcomeAt ?? new Date().toISOString()) : null,
+    });
+  const decisionDate = event.outcomeAt ? toDateInput(new Date(event.outcomeAt)) : "";
 
   const startDate = new Date(event.start);
   const location = getInterviewDisplayLocation(event);
   const synopsis = stripCalendarHtml(event.calendarDescription || "");
-  const mapsUrl = location
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
-    : null;
+  const outcome = event.outcome === "unknown" ? "waiting" : event.outcome;
+  const initials = event.company
+    .split(/\s+/)
+    .map((word) => word[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div
-      className="iv-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200"
+      className="iv-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
-        className="iv-card iv-modal-card w-full max-w-[560px] max-h-[min(88vh,760px)] text-[var(--text)] flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200"
+        className="iv-card iv-modal-card w-full max-w-[420px] max-h-[min(86vh,640px)] text-[var(--text)] flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200"
+        style={{ padding: 0 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-6 border-b border-[var(--border)] shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="iv-badge">
-                Round {event.stage} of {event.totalStages}
-              </span>
-              {event.confidenceScore != null && (
-                <span className="text-xs text-[var(--text3)] inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--green)]" />
-                  {Math.round(event.confidenceScore * 100)}% confidence
-                </span>
+        <div className="px-5 pt-5 pb-4 border-b border-[var(--border)] shrink-0">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-xl border border-[var(--border)] bg-[var(--bg3)] flex items-center justify-center overflow-hidden shrink-0 text-xs font-semibold text-[var(--accent)]">
+              {event.companyLogo && !logoFailed ? (
+                <img
+                  src={event.companyLogo}
+                  alt=""
+                  className="h-6 w-6 object-contain"
+                  onError={() => setLogoFailed(true)}
+                />
+              ) : (
+                initials
               )}
             </div>
-            <button onClick={onClose} className="theme-btn" aria-label="Close">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[16px] font-semibold tracking-tight truncate">{event.company}</h3>
+              <p className="text-xs text-[var(--text2)] truncate">{event.role}</p>
+            </div>
+            <button onClick={onClose} className="theme-btn shrink-0" aria-label="Close">
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="flex items-start gap-4">
-            <div className="h-12 w-12 rounded-xl border border-[var(--border)] bg-[var(--bg3)] flex items-center justify-center overflow-hidden shrink-0">
-              {event.companyLogo ? (
-                <img src={event.companyLogo} alt={event.company} className="h-8 w-8 object-contain" />
-              ) : (
-                <Building className="h-6 w-6 text-[var(--accent)]" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-xl font-semibold tracking-tight text-[var(--text)]">{event.company}</h3>
-              <p className="text-sm text-[var(--text2)]">{event.role}</p>
-              {event.roleCategory && event.roleCategory !== "Other" && (
-                <span className="inline-block mt-1 text-xs text-[var(--accent)]">{event.roleCategory}</span>
-              )}
-            </div>
+          <div className="iv-detail-meta mt-3">
+            <span className="iv-badge" style={{ padding: "2px 8px" }}>
+              Round {event.stage} of {event.totalStages}
+            </span>
+            <span>
+              <Calendar className="h-3.5 w-3.5 text-[var(--accent)]" />
+              {startDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+            </span>
+            <span>
+              <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
+              {startDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · {event.durationMinutes} min
+            </span>
           </div>
         </div>
 
-        <div className="iv-modal-body iv-scroll p-6 space-y-6">
-            <div className="p-4 rounded-2xl border border-[var(--border)] bg-[var(--bg3)] space-y-3">
-              <div className="flex items-center justify-between text-xs text-[var(--text2)]">
-                <span className="inline-flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-[var(--accent)]" />
-                  {startDate.toLocaleDateString("en-US", {
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-[var(--accent)]" />
-                  {event.durationMinutes} min
-                </span>
-              </div>
-
-              {location && (
-                <div className="flex items-start gap-2 text-xs text-[var(--text2)]">
-                  <MapPin className="h-4 w-4 text-[var(--accent)] shrink-0 mt-px" />
-                  {mapsUrl ? (
-                    <a
-                      href={mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="leading-relaxed hover:text-[var(--accent)]"
-                    >
-                      {location}
-                    </a>
-                  ) : (
-                    <span className="leading-relaxed">{location}</span>
-                  )}
-                </div>
-              )}
-
+        <div className="iv-modal-body iv-scroll px-5 py-4 space-y-4">
+          {(location || event.meetingUrl) && (
+            <div className="iv-detail-meta">
               {event.meetingUrl && (
+                <a href={event.meetingUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)]">
+                  <Video className="h-3.5 w-3.5" /> Join meeting
+                </a>
+              )}
+              {location && (
                 <a
-                  href={event.meetingUrl}
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-primary w-full justify-center"
+                  className="min-w-0"
                 >
-                  <Video className="h-4 w-4" />
-                  Launch Video Meeting
-                  <ExternalLink className="h-3.5 w-3.5 ml-auto" />
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                  <span className="truncate">{location}</span>
                 </a>
               )}
             </div>
+          )}
 
-            <div className="space-y-4">
-              <h4 className="card-tag flex items-center gap-2" style={{ marginBottom: 0 }}>
-                <Tag className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Stage & Outcome
-              </h4>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs text-[var(--text3)] block mb-1.5">Interview Stage</label>
-                  <select
-                    value={interviewType}
-                    onChange={(e) => setInterviewType(e.target.value as InterviewType)}
-                    className="iv-select"
-                  >
-                    <option value="recruiter">Recruiter Screen</option>
-                    <option value="hiring_manager">Hiring Manager</option>
-                    <option value="technical">Technical Round</option>
-                    <option value="coding">Coding Assessment</option>
-                    <option value="system_design">System Design</option>
-                    <option value="behavioral">Behavioral</option>
-                    <option value="onsite">Onsite Loop</option>
-                    <option value="final">Final Round</option>
-                    <option value="offer">Offer</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs text-[var(--text3)] block mb-1.5">Outcome Result</label>
-                  <select
-                    value={outcome}
-                    onChange={(e) => setOutcome(e.target.value as InterviewOutcome)}
-                    className="iv-select"
-                  >
-                    <option value="waiting">Waiting for Feedback</option>
-                    <option value="advanced">Advanced to Next Stage</option>
-                    <option value="offer">Received Offer</option>
-                    <option value="rejected">Rejected / Closed</option>
-                  </select>
-                </div>
-              </div>
+          <div>
+            <span className="iv-detail-label">Outcome</span>
+            <div className="iv-seg iv-seg-full" role="radiogroup">
+              {OUTCOMES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={outcome === option.value}
+                  className={`${outcome === option.value ? "is-active" : ""} ${option.className ?? ""}`}
+                  onClick={() => setOutcome(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
+            {isDecision(outcome) && (
+              <label className="iv-detail-meta mt-2.5" htmlFor="iv-decision-date">
+                <span className="text-[var(--text3)]">{outcome === "offer" ? "Offer received on" : "Rejected on"}</span>
+                <input
+                  id="iv-decision-date"
+                  type="date"
+                  value={decisionDate}
+                  min={toDateInput(startDate)}
+                  onChange={(e) =>
+                    e.target.value && onChange(event, { outcomeAt: new Date(`${e.target.value}T12:00:00`).toISOString() })
+                  }
+                  className="iv-select text-sm"
+                  style={{ width: "auto", padding: "4px 10px" }}
+                />
+              </label>
+            )}
+          </div>
 
+          <div>
+            <label className="iv-detail-label" htmlFor="iv-stage">
+              Stage
+            </label>
+            <select
+              id="iv-stage"
+              value={event.interviewType}
+              onChange={(e) => onChange(event, { interviewType: e.target.value as InterviewType })}
+              className="iv-select text-sm"
+            >
+              {STAGES.map((stage) => (
+                <option key={stage.value} value={stage.value}>
+                  {stage.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="iv-detail-label" htmlFor="iv-notes">
+              Notes
+            </label>
+            <textarea
+              id="iv-notes"
+              rows={3}
+              value={notes}
+              onChange={(e) => updateNotes(e.target.value)}
+              placeholder="Topics, feedback, follow-ups…"
+              className="iv-textarea resize-none text-sm"
+            />
+          </div>
+
+          {event.interviewers.length > 0 && (
             <div>
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="text-xs text-[var(--text3)]">Preparation Score</label>
-                <span className="text-xs font-medium text-[var(--accent)]">{prepScore} / 10</span>
-              </div>
-              <input
-                type="range"
-                min="1"
-                max="10"
-                value={prepScore}
-                onChange={(e) => setPrepScore(Number(e.target.value))}
-                className="w-full accent-[#2997ff] cursor-pointer"
-              />
-            </div>
-
-            <div>
-              <h4 className="card-tag flex items-center gap-2">
-                <User className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Interviewer Panel
-              </h4>
-              <div className="space-y-2">
-                {event.interviewers.map((inv, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--bg3)]"
-                  >
-                    <div className="h-8 w-8 rounded-full border border-[var(--border)] bg-[var(--bg1)] overflow-hidden flex items-center justify-center shrink-0">
-                      {inv.avatar ? (
-                        <img src={inv.avatar} alt={inv.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <User className="h-4 w-4 text-[var(--text3)]" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1 text-xs">
-                      <div className="font-medium text-[var(--text)] truncate">{inv.name}</div>
-                      <div className="text-[var(--text3)] text-[11px] truncate">{inv.title || inv.email}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h4 className="card-tag flex items-center gap-2">
-                <FileText className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Notes
-              </h4>
-              <textarea
-                rows={4}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Log question topics, feedback, and follow-ups..."
-                className="iv-textarea resize-none"
-              />
-            </div>
-
-            <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--bg3)] text-xs">
-              <span className="card-tag">Calendar Event Synopsis</span>
-              <p className="text-[var(--text2)] leading-relaxed whitespace-pre-wrap">
-                {synopsis || "No calendar description available."}
+              <span className="iv-detail-label">With</span>
+              <p className="text-xs text-[var(--text2)] leading-relaxed">
+                {event.interviewers.map((inv) => inv.name || inv.email).join(", ")}
               </p>
             </div>
-          </div>
+          )}
 
-          <div className="p-6 border-t border-[var(--border)] shrink-0">
-            <button onClick={handleSave} className="btn-primary w-full justify-center">
-              {isSaved ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4" />
-                  Saved Changes
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Save Updates
-                </>
-              )}
-            </button>
-          </div>
+          {synopsis && (
+            <details className="group text-xs">
+              <summary className="iv-detail-label inline-flex items-center gap-1 cursor-pointer list-none" style={{ marginBottom: 0 }}>
+                Invite details
+                <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="mt-2 text-[var(--text2)] leading-relaxed whitespace-pre-wrap">{synopsis}</p>
+            </details>
+          )}
+        </div>
+
+        <div className="px-5 py-2.5 border-t border-[var(--border)] shrink-0 flex justify-between items-center">
+          <span className="text-[11px] text-[var(--text3)]">Changes save automatically</span>
+          <SaveIndicator state={saveState} />
+        </div>
       </div>
     </div>
   );

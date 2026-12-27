@@ -10,7 +10,6 @@ const DATE_OPTIONS: { label: string; value: FilterOptions["dateRange"] }[] = [
   { label: "7D", value: "7d" },
   { label: "30D", value: "30d" },
   { label: "90D", value: "90d" },
-  { label: "6M", value: "6m" },
   { label: "All", value: "all" },
 ];
 

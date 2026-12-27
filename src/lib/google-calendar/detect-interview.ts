@@ -6,8 +6,11 @@ export interface DetectionResult {
   company: string;
   companyDomain: string | null;
   role: string;
+  roleDetected: boolean;
   roleCategory: string;
   interviewType: InterviewType;
+  roundHint: number | null;
+  isFinalRound: boolean;
 }
 
 const PERSONAL_DOMAINS = new Set([
@@ -43,6 +46,15 @@ const IGNORE_DOMAINS = new Set([
   "docusign.net",
   "calendly.com",
   "linkedin.com",
+  "interviewplanner.com",
+  "goodtime.io",
+  "hackerrank.com",
+  "codesignal.com",
+  "fireflies.ai",
+  "otter.ai",
+  "read.ai",
+  "lu.ma",
+  "eventbrite.com",
 ]);
 
 const SKIP_SUBDOMAINS = new Set([
@@ -107,10 +119,12 @@ const NOT_INTERVIEW_SIGNALS = [
   "one on one",
 ];
 
+const NOT_INTERVIEW_TITLE_SIGNALS = ["hackathon", "meetup", "webinar", "virtual event", "demo between"];
+
 const ROLE_LABEL = /(?:role|position|job title|job|title|applying for|interview for)\s*[:\-–]\s*([^\n|<]+)/i;
 
 const ROLE_PHRASE =
-  /\b((?:founding|staff|senior|sr\.?|principal|lead|head of|member of technical staff|mts)\s+)?(?:applied\s+)?(?:ai|ml|machine learning|software|backend|frontend|full[-\s]?stack|infra(?:structure)?|research|solutions|forward[-\s]?deployed|product|data|security|platform|mobile|ios|android|site reliability|sre)?\s*(?:engineer|engineering|scientist|researcher|architect|manager|designer|intern|swe|sde)(?:\s*[,/–-]\s*[A-Za-z][^|\n]{0,40})?/gi;
+  /\b((?:founding|staff|senior|sr\.?|principal|lead|head of|member of technical staff|mts)\s+)?(?:applied\s+)?(?:ai|ml|machine learning|software|backend|frontend|full[-\s]?stack|infra(?:structure)?|research|solutions|forward[-\s]?deployed|product|data|security|platform|mobile|ios|android|site reliability|sre)?\s*(?:engineer|engineering|scientist|researcher|architect|manager|designer|intern|swe|sde)\b(?:\s*[,/–-]\s*[A-Za-z][^|\n]{0,40})?/gi;
 
 const JUNK_TITLE =
   /^(interview|intro|intro call|phone screen|recruiter screen|tech screen|technical screen|coding|onsite|on-site|final|final round|round \d+|r\d+|meet|sync|chat|call|conversation|discussion|debrief|hm|hiring manager|google meet|zoom)$/i;
@@ -141,6 +155,34 @@ function titleCaseBrand(slug: string): string {
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
+}
+
+const DOMAIN_PREFIX = /^(join|get|try|use|hello|go|meet)(?=[a-z0-9]{3,})/;
+
+export function companyKeyFromDomain(domain: string): string {
+  const parts = domain.toLowerCase().split(".");
+  return SKIP_SUBDOMAINS.has(parts[0]) && parts.length >= 3 ? parts[1] : parts[0];
+}
+
+function brandFromText(domain: string, text: string): string | null {
+  const brand = companyKeyFromDomain(domain).replace(/[^a-z0-9]/g, "");
+  const targets = new Set([brand, brand.replace(DOMAIN_PREFIX, "")]);
+  const words = text.slice(0, 4000).match(/[A-Za-z0-9&'.-]+/g) || [];
+
+  for (let i = 0; i < words.length; i++) {
+    let compact = "";
+    for (let len = 1; len <= 4 && i + len <= words.length; len++) {
+      compact += words[i + len - 1].toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (compact.length > brand.length) break;
+      if (!targets.has(compact)) continue;
+      const phrase = words
+        .slice(i, i + len)
+        .join(" ")
+        .replace(/[.,'-]+$/, "");
+      if (phrase !== phrase.toLowerCase()) return phrase;
+    }
+  }
+  return null;
 }
 
 function companyFromEmail(email: string): { name: string; domain: string } | null {
@@ -194,7 +236,7 @@ function stripCandidateAndCompany(text: string, company: string | null): string 
 
 function looksLikeRole(segment: string): boolean {
   const value = segment.trim();
-  if (value.length < 4 || value.length > 90) return false;
+  if (value.length < 3 || value.length > 90) return false;
   if (JUNK_TITLE.test(value)) return false;
   return /\b(engineer|engineering|scientist|researcher|architect|manager|designer|intern|founder|founding|staff|mts|swe|sde|pm)\b/i.test(
     value
@@ -204,9 +246,15 @@ function looksLikeRole(segment: string): boolean {
 function cleanRole(value: string, company: string | null): string {
   return stripCandidateAndCompany(value, company)
     .replace(/\b(round|r)\s*\d+\b/gi, "")
-    .replace(/\b(interview|screen|onsite|on-site|final|intro|call)\b/gi, "")
-    .replace(/[|<>/]+/g, " ")
+    .replace(
+      /\b(interviews?|screen|screening|onsite|on-site|final|first|second|third|initial|round|intro|introduction|call|your|upcoming|confirmation|invitation|invite)\b/gi,
+      ""
+    )
+    .replace(/\bis scheduled!?/gi, "")
+    .replace(/[|<>/()]+/g, " ")
     .replace(/\s+/g, " ")
+    .replace(/^[\s\-–—:,.!]+|[\s\-–—:,.!]+$/g, "")
+    .replace(/\s+(?:with|at|for)$/i, "")
     .trim();
 }
 
@@ -214,7 +262,7 @@ function extractRole(summary: string, description: string, company: string | nul
   const labeled = `${summary}\n${description}`.match(ROLE_LABEL);
   if (labeled?.[1]) {
     const cleaned = cleanRole(labeled[1], company);
-    if (cleaned.length >= 3) return cleaned;
+    if (cleaned.length >= 3 && cleaned.length <= 60 && !/https?:|linkedin|duration/i.test(cleaned)) return cleaned;
   }
 
   const segments = summary.split(/\s*(?:\||–|—|<>|\/)\s*/).map((part) => part.trim()).filter(Boolean);
@@ -242,30 +290,56 @@ function extractRole(summary: string, description: string, company: string | nul
   return null;
 }
 
+const NON_COMPANY_WORD =
+  /^(hr|technical|tech|final|first|second|third|initial|intro|introduction|virtual|video|phone|onsite|your|upcoming|the|new|quick|mle|swe|sde|pm|ml|ai)$/i;
+
+function isCompanyCandidate(value: string): boolean {
+  const name = value.trim();
+  if (name.length < 2 || name.split(/\s+/).length > 4) return false;
+  if (!/^[A-Z0-9]/.test(name)) return false;
+  if (JUNK_TITLE.test(name) || NON_COMPANY_WORD.test(name) || looksLikeRole(name)) return false;
+  if (/\b(interview|call|meeting|chat|sync|intro)\b/i.test(name)) return false;
+  return !CANDIDATE_TOKENS.some((token) => name.toLowerCase().includes(token));
+}
+
 function extractCompanyFromTitle(summary: string): string | null {
   const atMatch = summary.match(/@\s*([A-Za-z0-9&.\- ]{2,40})/);
-  if (atMatch?.[1] && !JUNK_TITLE.test(atMatch[1].trim())) return atMatch[1].trim();
+  if (atMatch?.[1] && isCompanyCandidate(atMatch[1])) return atMatch[1].trim();
 
   const withMatch = summary.match(
     /(?:interview|call|screen|chat|meeting)?\s*(?:with|at)\s+([A-Z][A-Za-z0-9&.\-]*(?:\s+[A-Z][A-Za-z0-9&.\-]*){0,3})/
   );
-  if (withMatch?.[1]) {
-    const name = withMatch[1].trim();
-    if (!JUNK_TITLE.test(name) && !looksLikeRole(name)) return name;
-  }
+  if (withMatch?.[1] && isCompanyCandidate(withMatch[1])) return withMatch[1].trim();
+
+  const leadingMatch = summary.match(
+    /^([A-Za-z0-9][\w.&'-]*(?:\s+[A-Za-z0-9][\w.&'-]*){0,2}?)\s+(?:(?:first|second|third|final|initial|intro(?:duction)?|technical|onsite)\s+)?interview/i
+  );
+  if (leadingMatch?.[1] && isCompanyCandidate(leadingMatch[1])) return leadingMatch[1].trim();
 
   const parenMatch = summary.match(/\(([A-Za-z0-9&.\- ]{2,40})\)/);
-  if (parenMatch?.[1] && !looksLikeRole(parenMatch[1]) && !JUNK_TITLE.test(parenMatch[1])) {
-    return parenMatch[1].trim();
-  }
+  if (parenMatch?.[1] && isCompanyCandidate(parenMatch[1])) return parenMatch[1].trim();
 
-  const pipeParts = summary.split("|").map((part) => part.trim()).filter(Boolean);
-  if (pipeParts.length >= 2) {
-    const last = pipeParts[pipeParts.length - 1];
-    if (!looksLikeRole(last) && !JUNK_TITLE.test(last) && last.split(" ").length <= 4) return last;
+  const parts = summary.split(/\s*[|/]\s*/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const named = parts.find((part) => isCompanyCandidate(part));
+    if (named) return named;
   }
 
   return null;
+}
+
+export function detectRoundHint(summary: string): { roundHint: number | null; isFinalRound: boolean } {
+  const text = summary.toLowerCase();
+  const isFinalRound = /\b(final|onsite|on-site|on site|superday|super day)\b/.test(text);
+  const numbered = text.match(/\b(?:round|r)\s*(\d)\b/);
+  if (numbered) return { roundHint: Number(numbered[1]), isFinalRound };
+  if (/\b(second|2nd)\b/.test(text)) return { roundHint: 2, isFinalRound };
+  if (/\b(third|3rd)\b/.test(text)) return { roundHint: 3, isFinalRound };
+  if (/\b(fourth|4th)\b/.test(text)) return { roundHint: 4, isFinalRound };
+  if (/\b(first|1st|initial|intro|introduction|introductory|screening)\b/.test(text)) {
+    return { roundHint: 1, isFinalRound };
+  }
+  return { roundHint: null, isFinalRound };
 }
 
 function classifyInterviewType(text: string): InterviewType {
@@ -277,8 +351,19 @@ function classifyInterviewType(text: string): InterviewType {
   if (/\b(hiring manager|\bhm\b|hm screen)\b/.test(text)) return "hiring_manager";
   if (/\b(technical|tech screen|vo interview|virtual onsite)\b/.test(text)) return "technical";
   if (/\b(behavioral|values|culture)\b/.test(text)) return "behavioral";
-  if (/\b(recruiter|sourcer|talent|intro|phone screen|recruiter screen)\b/.test(text)) return "recruiter";
+  if (/\b(recruiter|sourcer|talent|intro|screening|phone screen|recruiter screen)\b/.test(text)) return "recruiter";
   return "other";
+}
+
+const SCREEN_TITLE = /\b(intro\w*|initial|first interview|quick chat|pre-placement|phone screen|screening)\b/;
+
+function classifyFromTitleThenBody(summary: string, fullText: string): InterviewType {
+  const title = summary.toLowerCase();
+  const fromTitle = classifyInterviewType(title);
+  if (fromTitle !== "other") return fromTitle;
+  if (SCREEN_TITLE.test(title)) return "recruiter";
+  const fromBody = classifyInterviewType(fullText);
+  return fromBody === "final" || fromBody === "onsite" ? "other" : fromBody;
 }
 
 function classifyCategory(role: string): string {
@@ -310,10 +395,13 @@ export function detectInterview(event: {
   const description = decodeCalendarText(event.description || "");
   const fullText = `${summary} ${description} ${event.location || ""}`.toLowerCase();
 
-  const emails = [...(event.attendeeEmails || []), event.organizerEmail || ""].filter(Boolean);
+  const emails = [event.organizerEmail || "", ...(event.attendeeEmails || [])].filter(Boolean);
   const fromEmail = pickCompanyFromEmails(emails);
   const fromTitle = extractCompanyFromTitle(summary);
-  const company = fromEmail?.name || fromTitle || "Unknown company";
+  const company =
+    (fromEmail && (brandFromText(fromEmail.domain, `${summary} ${description}`) || fromEmail.name)) ||
+    fromTitle ||
+    "Unknown company";
   const companyDomain = fromEmail?.domain || null;
 
   const hasVideoLink =
@@ -328,9 +416,14 @@ export function detectInterview(event: {
   const hasMeetingPlace = hasVideoLink || hasPhysicalLocation;
 
   const strongHits = STRONG_INTERVIEW_SIGNALS.filter((signal) => fullText.includes(signal)).length;
-  const rejected = NOT_INTERVIEW_SIGNALS.some((signal) => fullText.includes(signal));
+  const summaryLower = summary.toLowerCase();
+  const rejected =
+    NOT_INTERVIEW_SIGNALS.some((signal) => fullText.includes(signal)) ||
+    NOT_INTERVIEW_TITLE_SIGNALS.some((signal) => summaryLower.includes(signal));
+  const titleHasSignal = STRONG_INTERVIEW_SIGNALS.some((signal) => summaryLower.includes(signal));
   const isInterview =
     !rejected &&
+    (fromEmail || fromTitle || titleHasSignal) &&
     (strongHits > 0 ||
       Boolean(
         fromEmail &&
@@ -340,7 +433,9 @@ export function detectInterview(event: {
 
   const extractedRole = extractRole(summary, description, company === "Unknown company" ? null : company);
   const role = extractedRole || (company === "Unknown company" ? summary.slice(0, 80) || "Untitled interview" : `${company} interview`);
-  const interviewType = classifyInterviewType(fullText);
+  const { roundHint, isFinalRound } = detectRoundHint(summary);
+  const detectedType = classifyFromTitleThenBody(summary, fullText);
+  const interviewType = isFinalRound && detectedType !== "onsite" ? "final" : detectedType;
   const roleCategory = classifyCategory(extractedRole || "");
 
   const confidenceScore = Math.min(
@@ -354,7 +449,10 @@ export function detectInterview(event: {
     company,
     companyDomain,
     role,
+    roleDetected: Boolean(extractedRole),
     roleCategory,
     interviewType,
+    roundHint,
+    isFinalRound,
   };
 }

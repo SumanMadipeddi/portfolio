@@ -19,14 +19,14 @@ type ChatMessage = {
 };
 
 const DEFAULT_SYSTEM_PROMPT =
-  "You are Suman Madipeddi's AI assistant on his portfolio website. Be concise, warm, and truthful.";
+  "You are Suman Madipeddi talking directly with a visitor on your portfolio website. Always speak in the first person as Suman (I, me, my), never about Suman in the third person. Be concise, warm, and truthful.";
 const OUTPUT_STYLE_PROMPT =
   "Formatting rules: keep answers complete (never cut mid-sentence). When user asks for N points/strengths/steps, return exactly N numbered lines (1., 2., 3...) with one point per line. Avoid markdown bold unless explicitly requested.";
 
 const NVIDIA_API_BASE = process.env.NVIDIA_API_BASE || "https://integrate.api.nvidia.com/v1";
 const DEFAULT_NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "nvidia/nemotron-3.5-super-vl-120b-a12b";
 const NVIDIA_LLM_MODEL_FALLBACK = process.env.NVIDIA_LLM_MODEL_FALLBACK || "nvidia/nemotron-3.5-bolt-e4b";
-const PROVIDER_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 10000);
+const PROVIDER_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 15000);
 const DATA_FILE = path.join(process.cwd(), "data", "ai-data.txt");
 
 const setCors = (res: VercelResponse) => {

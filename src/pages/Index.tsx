@@ -108,9 +108,18 @@ function encodeWav(samples: Float32Array, sourceSampleRate: number): ArrayBuffer
   const ratio = sourceSampleRate / sampleRate;
   const newLength = Math.round(samples.length / ratio);
   const resampled = new Float32Array(newLength);
-  
+
+  // Averaging each window acts as a low-pass filter; plain decimation aliases and hurts STT accuracy.
   for (let i = 0; i < newLength; i++) {
-    resampled[i] = samples[Math.round(i * ratio)];
+    const start = Math.floor(i * ratio);
+    const end = Math.min(samples.length, Math.floor((i + 1) * ratio));
+    if (end <= start) {
+      resampled[i] = samples[Math.min(start, samples.length - 1)] ?? 0;
+      continue;
+    }
+    let sum = 0;
+    for (let j = start; j < end; j++) sum += samples[j];
+    resampled[i] = sum / (end - start);
   }
 
   const result = new ArrayBuffer(44 + resampled.length * 2);
@@ -134,6 +143,19 @@ function encodeWav(samples: Float32Array, sourceSampleRate: number): ArrayBuffer
 
   return result;
 }
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+const PRE_ROLL_SECONDS = 0.5;
+const LIVE_TRANSCRIBE_INTERVAL_MS = 900;
+const LIVE_TRANSCRIBE_MIN_NEW_SECONDS = 0.4;
 
 function renderColoredTerminalLine(text: string, lineIndex: number) {
   if (!text) return null;
@@ -251,7 +273,7 @@ const Index = () => {
   const [chatMessages, setChatMessages] = useState<ChatItem[]>([
     {
       role: "assistant",
-      content: "Hey! I'm Suman's AI. Ask me anything about his work, skills, or experience.",
+      content: "Hey, I'm Suman. Ask me anything about my work, skills, or experience.",
     },
   ]);
   const [showSuggestions, setShowSuggestions] = useState(true);
@@ -283,7 +305,11 @@ const Index = () => {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const autoStopTimerRef = useRef<number | null>(null);
-  const speechRecognitionRef = useRef<any>(null);
+  const preRollRef = useRef<Float32Array[]>([]);
+  const liveTranscribeTimerRef = useRef<number | null>(null);
+  const liveTranscribeInFlightRef = useRef(false);
+  const liveTranscribedSamplesRef = useRef(0);
+  const utteranceIdRef = useRef(0);
   const voiceLiveTextRef = useRef("");
   const lastVoiceReplyRef = useRef("");
   const aiAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -875,14 +901,9 @@ const Index = () => {
         }
         voiceRequestControllerRef.current = null;
       }
-      const recognition = speechRecognitionRef.current;
-      if (recognition) {
-        try {
-          recognition.stop();
-        } catch {
-          // noop
-        }
-        speechRecognitionRef.current = null;
+      if (liveTranscribeTimerRef.current) {
+        window.clearInterval(liveTranscribeTimerRef.current);
+        liveTranscribeTimerRef.current = null;
       }
       setIsListening(false);
       isAiSpeakingRef.current = false;
@@ -976,14 +997,11 @@ const Index = () => {
     setChatMessages((prev) => [...prev, nextUserMessage]);
 
 const SUGGESTION_DEFAULT_ANSWERS: Record<string, string> = {
-  "what do you specialize in?": `1. Digital Employees & Self-Improving Agents: Building autonomous AI agents that work, learn, and scale towards AGI, including Roy at ROIAI One.
-2. Multi-Agent Orchestration & Evals: LangGraph pipelines, GraphRAG, RL environments, LangSmith observability, and agentic eval harnesses.
-3. Production LLM Scale: Shipped Python SDKs and APIs to 100K+ users (1M+ queries/month) and cut inference costs 10x with vLLM quantization.`,
-  "tell me about your ai projects": `1. Roy at ROIAI One: AI retailer chargeback digital employee that reviews deductions and builds dispute packets with human-in-the-loop review.
-2. RL Environments & Multi-Agent Sandboxes: Research infrastructure for long-horizon learning, simulation, and benchmarking frontier models.
-3. Atimus & ApplyLoom: Local-first voice intelligence with sub-500ms speech-to-speech latency and AI workflow products.
-4. GraphRAG, MobileQA & RAG Voice AI: Multi-agent knowledge graph extraction, vision-grounded mobile QA, and real-time voice agents.`,
-  "are you open to work?": `Suman is open to Founding Member of Technical Staff and Senior AI Software Engineer roles at AI-Native startups and fast-growing teams in the San Francisco Bay Area (San Francisco, CA) or remote. Feel free to reach out directly at madipeddisuman@gmail.com or via LinkedIn!`,
+  "what do you specialize in?": `I build digital employees: self-improving AI agents that work, learn, and scale. Right now that's Roy at ROIAI One, plus the agent infra and evals behind it.`,
+  "tell me about your ai projects": `1. Roy at ROIAI One: an AI employee that disputes retailer chargebacks.
+2. Atimus: a local-first voice agent with sub-500ms latency.
+3. RL environments and multi-agent sandboxes for frontier models.`,
+  "are you open to work?": `Yes, I'm open to founding engineer and senior AI roles at AI-native startups, in SF or remote. Email me at madipeddisuman@gmail.com.`,
 };
 
 const getSmartFallbackResponse = (userQuery: string): string => {
@@ -991,13 +1009,13 @@ const getSmartFallbackResponse = (userQuery: string): string => {
   if (SUGGESTION_DEFAULT_ANSWERS[query]) {
     return SUGGESTION_DEFAULT_ANSWERS[query];
   }
-  return `You can reach Suman directly at madipeddisuman@gmail.com or connect on LinkedIn at linkedin.com/in/suman-madipeddi.`;
+  return `I couldn't answer that just now. You can reach me directly at madipeddisuman@gmail.com or on LinkedIn at linkedin.com/in/suman-madipeddi.`;
 };
 
     try {
       const endpoint = (import.meta.env.VITE_CHAT_API_URL as string | undefined) || "/api/chat";
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 22000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 35000);
       try {
         const response = await fetch(endpoint, {
           method: "POST",
@@ -1061,8 +1079,6 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     stopLiveTranscription();
 
     if (!voiceSessionActiveRef.current) return;
-    const transcriptText = voiceLiveTextRef.current.trim();
-    setVoiceLiveText("");
 
     const samples = new Float32Array(pcmSamplesRef.current);
     pcmSamplesRef.current = [];
@@ -1072,76 +1088,64 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         const sourceSR = audioContextRef.current?.sampleRate || 48000;
         const wavBuffer = encodeWav(samples, sourceSR);
         const wavBlob = new Blob([wavBuffer], { type: "audio/wav" });
-        await sendVoiceBlob(wavBlob, "audio/wav", transcriptText);
+        await sendVoiceBlob(wavBlob, "audio/wav");
       } catch (err) {
         console.error("Failed to package PCM WAV:", err);
       }
+    } else {
+      setVoiceLiveText("");
     }
   };
 
   const stopLiveTranscription = () => {
-    const recognition = speechRecognitionRef.current;
-    if (!recognition) return;
-    try {
-      recognition.onresult = null;
-      recognition.onerror = null;
-      recognition.onend = null;
-      recognition.stop();
-    } catch {
-      // noop
+    if (liveTranscribeTimerRef.current) {
+      window.clearInterval(liveTranscribeTimerRef.current);
+      liveTranscribeTimerRef.current = null;
     }
-    speechRecognitionRef.current = null;
+  };
+
+  const transcribeLivePreview = async () => {
+    if (!isUtteranceRecordingRef.current || liveTranscribeInFlightRef.current) return;
+    const sampleRate = audioContextRef.current?.sampleRate || 48000;
+    const samples = pcmSamplesRef.current;
+    if (samples.length - liveTranscribedSamplesRef.current < sampleRate * LIVE_TRANSCRIBE_MIN_NEW_SECONDS) return;
+
+    const utteranceId = utteranceIdRef.current;
+    liveTranscribedSamplesRef.current = samples.length;
+    liveTranscribeInFlightRef.current = true;
+    try {
+      const wavBuffer = encodeWav(Float32Array.from(samples), sampleRate);
+      const response = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audioBase64: arrayBufferToBase64(wavBuffer), mimeType: "audio/wav" }),
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      const transcript = String(data?.transcript || "").trim();
+      if (transcript && utteranceId === utteranceIdRef.current && isUtteranceRecordingRef.current) {
+        setVoiceLiveText(transcript);
+      }
+    } catch {
+      // the final transcript from /api/voice still covers this utterance
+    } finally {
+      liveTranscribeInFlightRef.current = false;
+    }
   };
 
   const startLiveTranscription = () => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) {
-      setVoiceToast("Live transcription is unavailable in this browser");
-      window.setTimeout(() => setVoiceToast(""), 2200);
-      return;
-    }
     stopLiveTranscription();
-    const recognition = new SR();
-    recognition.lang = "en-US";
-    recognition.interimResults = true;
-    recognition.continuous = true;
-
-    recognition.onresult = (event: any) => {
-      let transcript = "";
-      for (let i = 0; i < event.results.length; i += 1) {
-        transcript += event.results[i][0]?.transcript || "";
-      }
-      const trimmed = transcript.trim();
-      setVoiceLiveText(trimmed);
-      voiceLiveTextRef.current = trimmed;
-    };
-
-    recognition.onerror = () => {
-      // keep recording even if transcript API errors
-    };
-
-    recognition.onend = () => {
-      if (voiceSessionActiveRef.current) {
-        try {
-          recognition.start();
-        } catch {
-          // noop
-        }
-      }
-    };
-
-    speechRecognitionRef.current = recognition;
-    try {
-      recognition.start();
-    } catch {
-      speechRecognitionRef.current = null;
-    }
+    liveTranscribeTimerRef.current = window.setInterval(() => {
+      void transcribeLivePreview();
+    }, LIVE_TRANSCRIBE_INTERVAL_MS);
   };
 
   const stopVoiceSession = () => {
     voiceSessionActiveRef.current = false;
     voiceTurnBusyRef.current = false;
     isUtteranceRecordingRef.current = false;
+    utteranceIdRef.current += 1;
+    preRollRef.current = [];
     interruptInFlightVoiceTurn();
     stopRecording();
     stopLiveTranscription();
@@ -1180,8 +1184,11 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     setVoiceToast("");
   };
 
-  const sendVoiceBlob = async (audioBlob: Blob, blobType: string, transcriptText: string) => {
-    if (!audioBlob.size || !voiceSessionActiveRef.current) return;
+  const sendVoiceBlob = async (audioBlob: Blob, blobType: string) => {
+    if (!audioBlob.size || !voiceSessionActiveRef.current) {
+      setVoiceLiveText("");
+      return;
+    }
     if (voiceTurnBusyRef.current) return;
 
     voiceInterruptedRef.current = false;
@@ -1203,12 +1210,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         reader.readAsDataURL(audioBlob);
       });
 
-      let historyForVoice = chatHistory;
-      if (transcriptText) {
-        const userTranscriptMessage: ChatItem = { role: "user", content: transcriptText };
-        setChatMessages((prev) => [...prev, userTranscriptMessage]);
-        historyForVoice = [...chatHistory, userTranscriptMessage];
-      }
+      const historyForVoice = chatHistory;
 
       const voiceEndpoint = (import.meta.env.VITE_VOICE_API_URL as string | undefined) || "/api/voice";
       const controller = new AbortController();
@@ -1243,6 +1245,9 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         voiceRequestControllerRef.current = null;
       }
 
+      if (response?.status === 400) {
+        return;
+      }
       if (!response || !response.ok) {
         throw new Error(data?.error || "Voice request failed");
       }
@@ -1250,12 +1255,18 @@ const getSmartFallbackResponse = (userQuery: string): string => {
       const reply = formatAssistantMessage(String(data?.reply || "").trim());
       if (!reply) throw new Error("Empty voice reply");
 
+      const userQuery = String(data?.userQuery || "").trim();
       const responseAudioBase64 = String(data?.audioBase64 || "").trim();
       const responseAudioMimeType = String(data?.audioMimeType || "audio/wav").trim();
       const ttsError = String(data?.ttsError || "").trim();
 
       setShowSuggestions(false);
-      setChatMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      setVoiceLiveText("");
+      setChatMessages((prev) => [
+        ...prev,
+        ...(userQuery ? [{ role: "user" as const, content: userQuery }] : []),
+        { role: "assistant", content: reply },
+      ]);
 
       if (responseAudioBase64) {
         let played = false;
@@ -1268,6 +1279,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         try {
           await new Promise<void>((resolve, reject) => {
             aiAudio.onended = () => resolve();
+            aiAudio.onpause = () => resolve();
             aiAudio.onerror = () => reject(new Error("AI audio playback failed."));
             void aiAudio.play().catch(() => reject(new Error("AI audio playback failed.")));
           });
@@ -1330,6 +1342,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         window.setTimeout(() => setVoiceToast(""), 1800);
       }
     } finally {
+      setVoiceLiveText("");
       isAiSpeakingRef.current = false;
       setIsAiSpeaking(false);
       if (aiAudioRef.current) {
@@ -1396,11 +1409,19 @@ const getSmartFallbackResponse = (userQuery: string): string => {
       // Initialize ScriptProcessorNode for Safari/Chrome PCM capture
       const scriptProcessor = audioContext.createScriptProcessor(4096, 1, 1);
       scriptProcessor.onaudioprocess = (event) => {
-        if (!voiceSessionActiveRef.current || voiceTurnBusyRef.current || !isUtteranceRecordingRef.current) return;
+        if (!voiceSessionActiveRef.current || voiceTurnBusyRef.current) return;
         const inputData = event.inputBuffer.getChannelData(0);
-        for (let i = 0; i < inputData.length; i++) {
-          pcmSamplesRef.current.push(inputData[i]);
+        if (isUtteranceRecordingRef.current) {
+          for (let i = 0; i < inputData.length; i++) {
+            pcmSamplesRef.current.push(inputData[i]);
+          }
+          return;
         }
+        // Keep the last moment of audio so the first word isn't lost before the VAD decides speech started.
+        const preRoll = preRollRef.current;
+        preRoll.push(new Float32Array(inputData));
+        const maxChunks = Math.ceil((audioContext.sampleRate * PRE_ROLL_SECONDS) / inputData.length);
+        while (preRoll.length > maxChunks) preRoll.shift();
       };
       source.connect(scriptProcessor);
       scriptProcessor.connect(audioContext.destination);
@@ -1408,7 +1429,14 @@ const getSmartFallbackResponse = (userQuery: string): string => {
 
       const startUtteranceRecorder = () => {
         if (!voiceSessionActiveRef.current || voiceTurnBusyRef.current || isUtteranceRecordingRef.current) return;
-        pcmSamplesRef.current = [];
+        const seeded: number[] = [];
+        for (const chunk of preRollRef.current) {
+          for (let i = 0; i < chunk.length; i++) seeded.push(chunk[i]);
+        }
+        preRollRef.current = [];
+        pcmSamplesRef.current = seeded;
+        utteranceIdRef.current += 1;
+        liveTranscribedSamplesRef.current = 0;
         isUtteranceRecordingRef.current = true;
         utteranceSpeechStartRef.current = performance.now();
         utteranceLastVoiceAtRef.current = performance.now();

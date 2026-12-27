@@ -20,17 +20,18 @@ type ChatMessage = {
 };
 
 const DEFAULT_SYSTEM_PROMPT =
-  "You are Suman Madipeddi's AI assistant on his portfolio website. Be concise, warm, and truthful.";
+  "You are Suman Madipeddi talking directly with a visitor on your portfolio website. Always speak in the first person as Suman (I, me, my), never about Suman in the third person. Be concise, warm, and truthful.";
 const OUTPUT_STYLE_PROMPT =
   "Formatting rules: keep answers complete (never cut mid-sentence). When user asks for N points/strengths/steps, return exactly N numbered lines (1., 2., 3...) with one point per line. Avoid markdown bold unless explicitly requested.";
 
 const NVIDIA_API_BASE = process.env.NVIDIA_API_BASE || "https://integrate.api.nvidia.com/v1";
 const NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "nvidia/nemotron-3.5-super-vl-120b-a12b";
 const NVIDIA_LLM_MODEL_FALLBACK = process.env.NVIDIA_LLM_MODEL_FALLBACK || "nvidia/nemotron-3.5-bolt-e4b";
-const DEEPGRAM_STT_MODEL = process.env.DEEPGRAM_STT_MODEL || "nova-2";
-const DEEPGRAM_TTS_MODEL = process.env.DEEPGRAM_TTS_MODEL || "aura-orion-en";
+const DEEPGRAM_STT_MODEL = process.env.DEEPGRAM_STT_MODEL || "nova-3";
+const STT_KEYTERMS = ["Suman", "Madipeddi", "ROIAI", "Atimus", "ApplyLoom", "LangGraph", "GraphRAG", "vLLM"];
+const DEEPGRAM_TTS_MODEL = process.env.DEEPGRAM_TTS_MODEL || "aura-2-thalia-en";
 
-const PROVIDER_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 10000);
+const PROVIDER_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 15000);
 const TTS_TIMEOUT_MS = Number(process.env.LLM_TTS_TIMEOUT_MS ?? 10000);
 const DATA_FILE = path.join(process.cwd(), "data", "ai-data.txt");
 
@@ -62,8 +63,12 @@ const transcribeWithDeepgram = async (apiKey: string, audioBase64: string, mimeT
   const timeoutId = PROVIDER_TIMEOUT_MS > 0 ? setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS) : null;
   try {
     const audioBuffer = Buffer.from(audioBase64, "base64");
+    const params = new URLSearchParams({ model: DEEPGRAM_STT_MODEL, smart_format: "true" });
+    if (DEEPGRAM_STT_MODEL.startsWith("nova-3")) {
+      for (const term of STT_KEYTERMS) params.append("keyterm", term);
+    }
     const response = await fetch(
-      `https://api.deepgram.com/v1/listen?model=${encodeURIComponent(DEEPGRAM_STT_MODEL)}&smart_format=true`,
+      `https://api.deepgram.com/v1/listen?${params}`,
       {
         method: "POST",
         headers: {
@@ -204,15 +209,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let historySlice = history;
 
     const lastMessage = history[history.length - 1];
-    if (lastMessage && lastMessage.role === "user" && lastMessage.content) {
+    if (audioBase64) {
+      if (!deepgramKey) {
+        res.status(500).json({ error: "DEEPGRAM_API_KEY is not configured on the server." });
+        return;
+      }
+      userQuery = await transcribeWithDeepgram(deepgramKey, audioBase64, mimeType);
+    } else if (lastMessage && lastMessage.role === "user" && lastMessage.content) {
       userQuery = lastMessage.content;
       historySlice = history.slice(0, -1);
-    } else if (audioBase64 && deepgramKey) {
-      userQuery = await transcribeWithDeepgram(deepgramKey, audioBase64, mimeType);
     }
 
     if (!userQuery) {
-      res.status(400).json({ error: "Could not transcribe audio. Ensure DEEPGRAM_API_KEY is set or speak clearly." });
+      res.status(400).json({ error: "Didn't catch that. Please try speaking again." });
       return;
     }
 

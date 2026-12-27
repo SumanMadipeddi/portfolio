@@ -81,17 +81,54 @@ const loadDataContext = () => {
 };
 
 const DEFAULT_SYSTEM_PROMPT =
-  "You are Suman Madipeddi's AI assistant on his portfolio website. Be concise, warm, and truthful.";
+  "You are Suman Madipeddi talking directly with a visitor on your portfolio website. Always speak in the first person as Suman (I, me, my), never about Suman in the third person. Be concise, warm, and truthful.";
 const OUTPUT_STYLE_PROMPT =
   "Formatting rules: keep answers complete (never cut mid-sentence). When user asks for N points/strengths/steps, return exactly N numbered lines (1., 2., 3...) with one point per line. Avoid markdown bold unless explicitly requested.";
-const PROVIDER_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 10000);
+const PROVIDER_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 15000);
 const TTS_TIMEOUT_MS = Number(process.env.LLM_TTS_TIMEOUT_MS ?? 10000);
 
 const NVIDIA_API_BASE = process.env.NVIDIA_API_BASE || "https://integrate.api.nvidia.com/v1";
 const NVIDIA_LLM_MODEL = process.env.NVIDIA_LLM_MODEL || "nvidia/nemotron-3.5-super-vl-120b-a12b";
 const NVIDIA_LLM_MODEL_FALLBACK = process.env.NVIDIA_LLM_MODEL_FALLBACK || "nvidia/nemotron-3.5-bolt-e4b";
-const DEEPGRAM_STT_MODEL = process.env.DEEPGRAM_STT_MODEL || "nova-2";
-const DEEPGRAM_TTS_MODEL = process.env.DEEPGRAM_TTS_MODEL || "aura-orion-en";
+const DEEPGRAM_STT_MODEL = process.env.DEEPGRAM_STT_MODEL || "nova-3";
+const DEEPGRAM_TTS_MODEL = process.env.DEEPGRAM_TTS_MODEL || "aura-2-thalia-en";
+const STT_KEYTERMS = ["Suman", "Madipeddi", "ROIAI", "Atimus", "ApplyLoom", "LangGraph", "GraphRAG", "vLLM"];
+const MAX_STT_AUDIO_BYTES = 2 * 1024 * 1024;
+
+const transcribeWithDeepgram = async (apiKey, audioBase64, mimeType, timeoutMs) => {
+  const params = new URLSearchParams({ model: DEEPGRAM_STT_MODEL, smart_format: "true" });
+  if (DEEPGRAM_STT_MODEL.startsWith("nova-3")) {
+    for (const term of STT_KEYTERMS) params.append("keyterm", term);
+  }
+  const audio = Buffer.from(audioBase64, "base64");
+  const controller = new AbortController();
+  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const sttRes = await fetch(`https://api.deepgram.com/v1/listen?${params}`, {
+      method: "POST",
+      headers: { Authorization: `Token ${apiKey}`, "Content-Type": mimeType || "audio/wav" },
+      signal: controller.signal,
+      body: audio,
+    });
+    if (!sttRes.ok) {
+      const errText = await sttRes.text();
+      throw new Error(`Deepgram STT error ${sttRes.status}: ${errText.slice(0, 200)}`);
+    }
+    const sttData = await sttRes.json();
+    const transcript = String(sttData?.results?.channels?.[0]?.alternatives?.[0]?.transcript || "").trim();
+    if (!transcript) {
+      console.warn(
+        `[stt] Deepgram returned empty transcript | audioBytes=${audio.length} | mimeType=${mimeType} | request_id=${sttData?.metadata?.request_id || "n/a"} | duration=${sttData?.metadata?.duration ?? "n/a"}`,
+      );
+    }
+    return transcript;
+  } catch (err) {
+    if (err?.name === "AbortError") throw new Error(`Deepgram STT timed out after ${timeoutMs}ms`);
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
 
 const callNvidiaChat = async ({ apiKey, model, systemPrompt, history, message }) => {
   const controller = new AbortController();
@@ -183,6 +220,21 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (req.url === "/api/transcribe" && req.method === "POST") {
+      const deepgramKey = process.env.DEEPGRAM_API_KEY || "";
+      if (!deepgramKey) return json(res, 500, { error: "DEEPGRAM_API_KEY is not configured on the server." });
+      const body = await readBody(req);
+      const audioBase64 = String(body?.audioBase64 || "").trim();
+      if (!audioBase64) return json(res, 400, { error: "audioBase64 is required." });
+      if (Buffer.from(audioBase64, "base64").length > MAX_STT_AUDIO_BYTES) return json(res, 413, { error: "Audio is too long." });
+      try {
+        const transcript = await transcribeWithDeepgram(deepgramKey, audioBase64, String(body?.mimeType || "audio/wav"), 8000);
+        return json(res, 200, { transcript });
+      } catch (err) {
+        return json(res, 502, { error: err?.message || "Transcription failed." });
+      }
+    }
+
     if (req.url === "/api/chat" && req.method === "POST") {
       const body = await readBody(req);
       const message = String(body?.message || "").trim();
@@ -232,43 +284,16 @@ const server = http.createServer(async (req, res) => {
       let historySlice = history;
 
       const lastMessage = history[history.length - 1];
-      if (lastMessage && lastMessage.role === "user" && lastMessage.content) {
+      if (audioBase64) {
+        if (!deepgramKey) return json(res, 500, { error: "DEEPGRAM_API_KEY is not configured on the server." });
+        userQuery = await transcribeWithDeepgram(deepgramKey, audioBase64, mimeType, PROVIDER_TIMEOUT_MS);
+      } else if (lastMessage && lastMessage.role === "user" && lastMessage.content) {
         userQuery = lastMessage.content;
         historySlice = history.slice(0, -1);
-      } else if (audioBase64 && deepgramKey) {
-        const sttController = new AbortController();
-        const sttTimer = PROVIDER_TIMEOUT_MS > 0 ? setTimeout(() => sttController.abort(), PROVIDER_TIMEOUT_MS) : null;
-        try {
-          const sttRes = await fetch(
-            `https://api.deepgram.com/v1/listen?model=${encodeURIComponent(DEEPGRAM_STT_MODEL)}&smart_format=true`,
-            {
-              method: "POST",
-              headers: {
-                Authorization: `Token ${deepgramKey}`,
-                "Content-Type": mimeType || "audio/wav",
-              },
-              signal: sttController.signal,
-              body: Buffer.from(audioBase64, "base64"),
-            },
-          );
-          if (!sttRes.ok) {
-            const errText = await sttRes.text();
-            throw new Error(`Deepgram STT error ${sttRes.status}: ${errText.slice(0, 200)}`);
-          }
-          const sttData = await sttRes.json();
-          userQuery = String(sttData?.results?.channels?.[0]?.alternatives?.[0]?.transcript || "").trim();
-          if (!userQuery) {
-            console.warn(
-              `[voice] Deepgram returned empty transcript | audioBytes=${Buffer.from(audioBase64, "base64").length} | mimeType=${mimeType} | request_id=${sttData?.metadata?.request_id || "n/a"} | duration=${sttData?.metadata?.duration ?? "n/a"}`,
-            );
-          }
-        } finally {
-          if (sttTimer) clearTimeout(sttTimer);
-        }
       }
 
       if (!userQuery) {
-        return json(res, 400, { error: "Could not transcribe audio. Ensure DEEPGRAM_API_KEY is set or speak clearly." });
+        return json(res, 400, { error: "Didn't catch that. Please try speaking again." });
       }
 
       const modelChain = [NVIDIA_LLM_MODEL, NVIDIA_LLM_MODEL_FALLBACK]
@@ -433,6 +458,42 @@ const server = http.createServer(async (req, res) => {
       } catch (error) {
         return json(res, 500, { success: false, message: "Failed to update resume permanently.", error: error.message });
       }
+    }
+
+    if (req.url === "/api/interviews" && (req.method === "GET" || req.method === "POST")) {
+      const adminPasscode = process.env.ADMIN_PASSCODE || process.env.VITE_ADMIN_PASSCODE;
+      if (!adminPasscode || req.headers["x-admin-passcode"] !== adminPasscode) {
+        return json(res, 401, { success: false, message: "Invalid passcode." });
+      }
+      const key = process.env.JSONBIN_API_KEY;
+      if (!key) return json(res, 500, { success: false, message: "JSONBIN_API_KEY is not configured." });
+
+      const binUrl = `https://api.jsonbin.io/v3/b/${process.env.JSONBIN_INTERVIEWS_BIN_ID || "6b30b64b20bef432c7477056"}`;
+      const readOverrides = async () => {
+        const response = await fetch(`${binUrl}/latest`, { headers: { "X-Master-Key": key, "X-Bin-Meta": "false" } });
+        if (!response.ok) throw new Error(`JSONBin read failed: ${response.status}`);
+        return (await response.json())?.overrides ?? {};
+      };
+
+      if (req.method === "GET") {
+        return json(res, 200, { success: true, overrides: await readOverrides() });
+      }
+
+      const { id, patch } = await readBody(req);
+      if (typeof id !== "string" || !id || typeof patch !== "object" || patch === null) {
+        return json(res, 400, { success: false, message: "id and patch are required." });
+      }
+      const editable = ["outcome", "outcomeAt", "interviewType", "notes", "preparationScore"];
+      const clean = Object.fromEntries(Object.entries(patch).filter(([field]) => editable.includes(field)));
+      const overrides = await readOverrides();
+      overrides[id] = { ...overrides[id], ...clean, updatedAt: new Date().toISOString() };
+      const write = await fetch(binUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Master-Key": key },
+        body: JSON.stringify({ overrides }),
+      });
+      if (!write.ok) throw new Error(`JSONBin write failed: ${write.status}`);
+      return json(res, 200, { success: true, override: overrides[id] });
     }
 
     return json(res, 404, { error: "Not found" });

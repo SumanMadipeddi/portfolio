@@ -2291,111 +2291,265 @@ html:not(.dark) .dither-btn__label {
   overscroll-behavior: contain;
 }
 
-.v2 .iv-activity-list {
-  --iv-activity-row: 120px;
-  max-height: calc(3 * var(--iv-activity-row));
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-right: 6px;
-  scroll-behavior: smooth;
-  overscroll-behavior: contain;
-}
-
-.v2 .iv-activity-item {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 8px;
-  height: var(--iv-activity-row);
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.v2 .iv-activity-item:last-child {
-  border-bottom: none;
-}
-
-.v2 .iv-activity-bar {
-  height: 12px;
-  width: 100%;
+.v2 .iv-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
   border-radius: 999px;
-  overflow: hidden;
-  display: flex;
-  align-items: stretch;
-  gap: 3px;
+  border: 1px solid var(--border);
   background: var(--bg3);
-  padding: 1px;
 }
 
-.v2 .iv-activity-bar-seg {
-  height: 100%;
-  min-width: 8px;
-  flex-basis: 0;
-  flex-shrink: 1;
+.v2 .iv-seg button {
+  padding: 5px 12px;
   border-radius: 999px;
-  cursor: default;
-  transition: filter 0.2s ease;
+  font-size: 12px;
+  color: var(--text2);
+  transition: background 0.2s, color 0.2s;
 }
 
-.v2 .iv-activity-bar-seg:hover {
-  filter: brightness(1.12);
+.v2 .iv-seg button span {
+  margin-left: 4px;
+  color: var(--text3);
 }
 
-.v2 .iv-activity-rates {
-  display: flex;
-  align-items: flex-start;
-  gap: 3px;
-  width: 100%;
-  padding: 0 1px;
-}
-
-.v2 .iv-activity-rate {
-  min-width: 8px;
-  flex-basis: 0;
-  flex-shrink: 1;
-  font-size: 11px;
-  line-height: 1.25;
+.v2 .iv-seg button.is-active {
+  background: var(--bg1);
+  color: var(--text);
   font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
-.iv-activity-tip {
-  position: fixed;
-  z-index: 80;
+.v2 .iv-tl-tip {
+  position: absolute;
+  z-index: 10;
   pointer-events: none;
-  transform: translate(-50%, calc(-100% - 10px));
+  transform: translate(-50%, calc(-100% - 8px));
+  min-width: 170px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg1);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  font-size: 12px;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+.v2 .iv-tl-tip-title {
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.v2 .iv-tl-tip-meta {
+  color: var(--text3);
+}
+
+.v2 .iv-graph {
+  position: relative;
+  width: 100%;
+}
+
+.v2 .iv-graph-yaxis {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.v2 .iv-graph-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+
+.v2 .iv-graph-more {
+  color: var(--accent);
+}
+
+.v2 .iv-seg.iv-seg-full {
+  display: flex;
+  width: 100%;
+}
+
+.v2 .iv-seg-full button {
+  flex: 1;
+  padding: 6px 8px;
+}
+
+.v2 .iv-seg-full button.is-offer {
+  color: var(--green);
+}
+
+.v2 .iv-seg-full button.is-rejected {
+  color: #ff453a;
+}
+
+.v2 .iv-detail-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 6px;
+}
+
+.v2 .iv-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.v2 .iv-detail-meta span,
+.v2 .iv-detail-meta a {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(10, 15, 30, 0.12);
-  background: #ffffff;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
-  color: #121521;
+  gap: 5px;
+}
+
+.v2 .iv-detail-meta a:hover {
+  color: var(--accent);
+}
+
+.v2 .iv-save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text3);
+}
+
+.v2 .iv-graph svg {
+  display: block;
+  overflow: visible;
+}
+
+.v2 .iv-graph-axis-label {
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: -0.2px;
-  white-space: nowrap;
+  fill: var(--text2);
 }
 
-.dark .iv-activity-tip {
-  background: #111111;
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #f5f5f7;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+.v2 .iv-graph-tick {
+  font-size: 11px;
+  fill: var(--text3);
 }
 
-.iv-activity-tip-dot {
-  width: 8px;
-  height: 8px;
+.v2 .iv-graph-today {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--accent);
+}
+
+.v2 .iv-graph-date {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.v2 .iv-graph-dot {
+  cursor: pointer;
+}
+
+.v2 .iv-graph-dot-label {
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.v2 .iv-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.v2 .iv-graph-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  font-size: 12px;
+  color: var(--text2);
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.v2 .iv-graph-chip i {
+  width: 9px;
+  height: 9px;
   border-radius: 99px;
-  flex-shrink: 0;
+}
+
+.v2 .iv-graph-chip span {
+  color: var(--text3);
+}
+
+.v2 .iv-graph-chip:hover,
+.v2 .iv-graph-chip.is-active {
+  color: var(--text);
+  border-color: var(--border-hover);
+}
+
+.v2 .iv-graph-chip.is-active {
+  background: var(--bg1);
+}
+
+.v2 .iv-funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.v2 .iv-funnel-row {
+  display: grid;
+  grid-template-columns: 104px 1fr 32px 40px;
+  align-items: center;
+  gap: 12px;
+}
+
+.v2 .iv-funnel-label {
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.v2 .iv-funnel-track {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+
+.v2 .iv-funnel-fill {
+  height: 100%;
+  min-width: 4px;
+  border-radius: 99px;
+}
+
+.v2 .iv-funnel-count {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+}
+
+.v2 .iv-funnel-rate {
+  font-size: 12px;
+  color: var(--text3);
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .v2 .iv-tl {
+    --iv-tl-label: 120px;
+    --iv-tl-gap: 12px;
+  }
 }
 
 .v2 .iv-row {

@@ -1,5 +1,5 @@
 import { InterviewEvent, InterviewerInfo } from "@/types/interview";
-import { detectInterview } from "./detect-interview";
+import { companyKeyFromDomain, detectInterview } from "./detect-interview";
 import { resolveCalendarLocation } from "./location";
 
 export interface RawGoogleCalendarEvent {
@@ -101,7 +101,7 @@ export function normalizeGoogleCalendarEvent(raw: RawGoogleCalendarEvent): Inter
       title: a.email.split("@")[1] || undefined,
     }));
 
-  const companySlug = slugify(company);
+  const companySlug = slugify(domain ? companyKeyFromDomain(domain) : company);
   const role = detection.role;
   const roleSlug = slugify(role);
 
@@ -117,10 +117,13 @@ export function normalizeGoogleCalendarEvent(raw: RawGoogleCalendarEvent): Inter
     role,
     roleId: `role-${companySlug}-${roleSlug}`,
     roleCategory: detection.roleCategory,
+    roleDetected: detection.roleDetected,
 
     interviewType: detection.interviewType,
     stage: 1,
     totalStages: 1,
+    roundHint: detection.roundHint,
+    isFinalRound: detection.isFinalRound,
 
     interviewers,
     interviewerNames: interviewers.map((i) => i.name),

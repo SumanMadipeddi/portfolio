@@ -20,10 +20,14 @@ export function UpcomingInterviews({ events, onSelectEvent }: UpcomingInterviews
           <Calendar className="h-3.5 w-3.5" />
           Upcoming Interviews
         </div>
-        <p className="iv-row-meta">
-          Click <strong className="text-[var(--text)] font-medium">Sync Calendar</strong> to load Google
-          Meet / calendar invites. Future interviews from your primary calendar will show here.
-        </p>
+        {events.length > 0 ? (
+          <p className="iv-row-meta">No upcoming interviews on your calendar right now.</p>
+        ) : (
+          <p className="iv-row-meta">
+            Click <strong className="text-[var(--text)] font-medium">Sync Calendar</strong> to load Google
+            Meet / calendar invites. Future interviews from your primary calendar will show here.
+          </p>
+        )}
       </div>
     );
   }
