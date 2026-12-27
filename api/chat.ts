@@ -86,6 +86,7 @@ const callNvidiaChat = async (params: {
           messages,
           max_tokens: 700,
           temperature: 0.25,
+          chat_template_kwargs: { enable_thinking: false },
         }),
       },
     );

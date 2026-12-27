@@ -155,6 +155,7 @@ const callNvidiaChat = async ({ apiKey, model, systemPrompt, history, message })
           messages,
           max_tokens: 700,
           temperature: 0.25,
+          chat_template_kwargs: { enable_thinking: false },
         }),
       },
     );
@@ -173,8 +174,9 @@ const callNvidiaChat = async ({ apiKey, model, systemPrompt, history, message })
   }
 
   const data = await response.json();
-  const reply = data?.choices?.[0]?.message?.content?.trim();
-  if (!reply) throw new Error("NVIDIA LLM returned an empty response.");
+  const choice = data?.choices?.[0];
+  const reply = choice?.message?.content?.trim();
+  if (!reply) throw new Error(`NVIDIA LLM returned an empty response (finish_reason=${choice?.finish_reason || "unknown"}).`);
   return { reply, provider: "nvidia", model };
 };
 

@@ -316,6 +316,9 @@ const Index = () => {
   const isAiSpeakingRef = useRef(false);
   const webAudioPlaybackSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const voiceRequestControllerRef = useRef<AbortController | null>(null);
+  const voiceTurnIdRef = useRef(0);
+  const chatRequestControllerRef = useRef<AbortController | null>(null);
+  const chatRequestIdRef = useRef(0);
   const voiceInterruptedRef = useRef(false);
   const lastBargeInAtRef = useRef<number>(0);
   const voiceSessionActiveRef = useRef(false);
@@ -339,14 +342,12 @@ const Index = () => {
   const workWord = useCyclingWord(WORK_WORDS);
   const contactWord = useCyclingWord(CONTACT_WORDS);
 
-  const chatHistory = useMemo(
-    () =>
-      chatMessages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-    [chatMessages],
-  );
+  const chatHistory = useMemo(() => {
+    const history = chatMessages.map((m) => ({ role: m.role, content: m.content }));
+    // A trailing question was superseded before it got an answer; don't make the model answer it too.
+    while (history.length > 0 && history[history.length - 1].role === "user") history.pop();
+    return history;
+  }, [chatMessages]);
 
   const keySoundPoolRef = useRef<HTMLAudioElement[]>([]);
   const poolIndexRef = useRef(0);
@@ -988,6 +989,10 @@ const Index = () => {
       stopVoiceSession();
     }
 
+    chatRequestControllerRef.current?.abort();
+    const requestId = ++chatRequestIdRef.current;
+    const isStale = () => requestId !== chatRequestIdRef.current;
+
     setChatInput("");
     setShowSuggestions(false);
     setIsThinking(true);
@@ -1015,6 +1020,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
     try {
       const endpoint = (import.meta.env.VITE_CHAT_API_URL as string | undefined) || "/api/chat";
       const controller = new AbortController();
+      chatRequestControllerRef.current = controller;
       const timeoutId = window.setTimeout(() => controller.abort(), 35000);
       try {
         const response = await fetch(endpoint, {
@@ -1044,6 +1050,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
           throw new Error(data?.error || `Unable to get reply right now.`);
         }
 
+        if (isStale()) return;
         const replyText = formatAssistantMessage(String(data?.reply || "").trim());
         setChatMessages((prev) => [
           ...prev,
@@ -1056,6 +1063,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         window.clearTimeout(timeoutId);
       }
     } catch (_error) {
+      if (isStale()) return;
       const fallbackReply = getSmartFallbackResponse(content);
       setChatMessages((prev) => [
         ...prev,
@@ -1065,7 +1073,10 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         },
       ]);
     } finally {
-      setIsThinking(false);
+      if (!isStale()) {
+        chatRequestControllerRef.current = null;
+        setIsThinking(false);
+      }
     }
   };
 
@@ -1189,7 +1200,18 @@ const getSmartFallbackResponse = (userQuery: string): string => {
       setVoiceLiveText("");
       return;
     }
-    if (voiceTurnBusyRef.current) return;
+    if (voiceTurnBusyRef.current) {
+      // A new question replaces the one still waiting for its answer, but noise that produced no words doesn't.
+      if (!voiceLiveTextRef.current.trim()) {
+        setVoiceLiveText("");
+        return;
+      }
+      interruptInFlightVoiceTurn();
+    }
+    chatRequestControllerRef.current?.abort();
+    chatRequestIdRef.current += 1;
+    const turnId = ++voiceTurnIdRef.current;
+    const isStaleTurn = () => turnId !== voiceTurnIdRef.current;
 
     voiceInterruptedRef.current = false;
     voiceTurnBusyRef.current = true;
@@ -1242,9 +1264,12 @@ const getSmartFallbackResponse = (userQuery: string): string => {
           }
         }
       } finally {
-        voiceRequestControllerRef.current = null;
+        if (voiceRequestControllerRef.current === controller) voiceRequestControllerRef.current = null;
       }
 
+      if (isStaleTurn() || (isUtteranceRecordingRef.current && voiceLiveTextRef.current.trim())) {
+        return;
+      }
       if (response?.status === 400) {
         return;
       }
@@ -1327,6 +1352,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         }
       }
     } catch (error) {
+      if (isStaleTurn()) return;
       const errorMessage =
         error instanceof DOMException && error.name === "AbortError"
           ? "Voice request timed out. Please try again."
@@ -1342,18 +1368,20 @@ const getSmartFallbackResponse = (userQuery: string): string => {
         window.setTimeout(() => setVoiceToast(""), 1800);
       }
     } finally {
-      setVoiceLiveText("");
-      isAiSpeakingRef.current = false;
-      setIsAiSpeaking(false);
-      if (aiAudioRef.current) {
-        aiAudioRef.current = null;
-      }
-      webAudioPlaybackSourceRef.current = null;
-      setIsThinking(false);
-      voiceTurnBusyRef.current = false;
-      if (voiceSessionActiveRef.current) {
-        resumeListeningAtRef.current = performance.now() + 450;
-        setVoiceToast("Listening...");
+      if (!isStaleTurn()) {
+        if (!isUtteranceRecordingRef.current) setVoiceLiveText("");
+        isAiSpeakingRef.current = false;
+        setIsAiSpeaking(false);
+        if (aiAudioRef.current) {
+          aiAudioRef.current = null;
+        }
+        webAudioPlaybackSourceRef.current = null;
+        setIsThinking(false);
+        voiceTurnBusyRef.current = false;
+        if (voiceSessionActiveRef.current) {
+          resumeListeningAtRef.current = performance.now() + 450;
+          setVoiceToast("Listening...");
+        }
       }
     }
   };
@@ -1409,7 +1437,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
       // Initialize ScriptProcessorNode for Safari/Chrome PCM capture
       const scriptProcessor = audioContext.createScriptProcessor(4096, 1, 1);
       scriptProcessor.onaudioprocess = (event) => {
-        if (!voiceSessionActiveRef.current || voiceTurnBusyRef.current) return;
+        if (!voiceSessionActiveRef.current || isAiSpeakingRef.current) return;
         const inputData = event.inputBuffer.getChannelData(0);
         if (isUtteranceRecordingRef.current) {
           for (let i = 0; i < inputData.length; i++) {
@@ -1428,7 +1456,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
       scriptProcessorRef.current = scriptProcessor;
 
       const startUtteranceRecorder = () => {
-        if (!voiceSessionActiveRef.current || voiceTurnBusyRef.current || isUtteranceRecordingRef.current) return;
+        if (!voiceSessionActiveRef.current || isAiSpeakingRef.current || isUtteranceRecordingRef.current) return;
         const seeded: number[] = [];
         for (const chunk of preRollRef.current) {
           for (let i = 0; i < chunk.length; i++) seeded.push(chunk[i]);
@@ -1471,7 +1499,7 @@ const getSmartFallbackResponse = (userQuery: string): string => {
           resumeListeningAtRef.current = now;
         }
 
-        if (!voiceTurnBusyRef.current && !isAiSpeakingRef.current && now >= resumeListeningAtRef.current) {
+        if (!isAiSpeakingRef.current && now >= resumeListeningAtRef.current) {
           if (!isUtteranceRecordingRef.current) {
             if (isSpeaking) {
               if (!speechAboveThresholdSince) speechAboveThresholdSince = now;
